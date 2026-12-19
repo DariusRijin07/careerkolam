@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build your resume · CareerKolam</title>
+<meta name="description" content="Build a one-page, ATS-friendly fresher resume with CGPA, projects and internships. Live preview, resume health tips and a free PDF download.">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#000000">
+<link rel="canonical" href="https://careerkolam.pages.dev/build/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://careerkolam.pages.dev/build/">
+<meta property="og:title" content="Build your resume · CareerKolam">
+<meta property="og:description" content="Build a one-page, ATS-friendly fresher resume with CGPA, projects and internships. Live preview, resume health tips and a free PDF download.">
+<meta name="twitter:card" content="summary">
+<script type="module" src="/src/build.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="rg" x1="0" x2="1" y1="0" y2="1"><stop offset="0" style="stop-color:var(--g1)"/><stop offset=".55" style="stop-color:var(--g2)"/><stop offset="1" style="stop-color:var(--g3)"/></linearGradient></defs></svg>
+
+<nav aria-label="Main"><div class="in">
+<a class="brand" href="/"><svg width="26" height="26" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="url(#rg)"/><g style="fill:var(--onacc)"><circle cx="10" cy="10" r="1.8"/><circle cx="17" cy="10" r="1.8"/><circle cx="24" cy="10" r="1.8"/><circle cx="10" cy="17" r="1.8"/><circle cx="17" cy="17" r="1.8"/><circle cx="24" cy="17" r="1.8"/><circle cx="10" cy="24" r="1.8"/><circle cx="17" cy="24" r="1.8"/><circle cx="24" cy="24" r="1.8"/></g><path d="M13.5 6.5c3 0 3 7 0 7s-7-3-7 0 7 3 7 7 0 7 3.5 7 3.5-7 7-7 7 0 7-3.5-7-3.5-7-7-3.5-3.5-3.5-3.5" fill="none" style="stroke:var(--onacc)" stroke-width="1.6" stroke-linecap="round" opacity=".85"/></svg>CareerKolam</a>
+<a class="l" href="/build/" aria-current="page">Build</a><a class="l" href="/job-match/">Job match</a><a class="l" href="/#how">How it works</a><a class="l" href="/pricing/">Pricing</a><a class="l" href="/faq/">FAQ</a><a class="cta" href="/build/">Start free</a>
+</div></nav>
+
+<main id="main">
+<section class="band" id="build"><div class="wrap">
+<span class="ta" lang="ta">உருவாக்கு</span><h2>Build your resume.</h2>
+<p class="sub">Paste everything you have, or fill it in part by part. The resume on the right updates as you type.</p>
+<div class="two">
+<div class="glass" id="form">
+<details class="grp" id="gPaste"><summary>Paste your details <small>fastest way</small></summary><div class="gb">
+<label for="raw">Paste your old resume, LinkedIn About, or notes</label>
+<textarea id="raw" rows="7" placeholder="Name, phone, email, then sections like Education, Skills, Projects, Internships, Certifications"></textarea>
+<div class="row"><button class="btn acc sm" type="button" id="doParse">Fill the form from this</button></div>
+<p class="hint">Use headings like Education, Skills and Projects so each part lands in the right place. Check the result below.</p>
+</div></details>
+<details class="grp" open><summary>Basics</summary><div class="gb"><div class="g2" id="fBasic"></div></div></details>
+<details class="grp" open><summary>Summary</summary><div class="gb">
+<label for="f-sum">2 to 4 lines on who you are and the role you want</label>
+<textarea id="f-sum" data-k="sum" rows="4"></textarea>
+<div class="row"><button class="btn ghost" type="button" id="genSum">Write one for me</button></div>
+</div></details>
+<details class="grp" open><summary>Education</summary><div class="gb"><div id="fEdu"></div><button class="btn line sm" type="button" data-add="edu">Add education</button><p class="hint">Freshers in India usually list degree, 12th and 10th. Write CGPA as "CGPA 8.4" and marks as "91%".</p></div></details>
+<details class="grp" open><summary>Skills</summary><div class="gb">
+<label for="f-skills">One group per line, like "Tools: Excel, Power BI"</label>
+<textarea id="f-skills" data-k="skills" rows="4"></textarea>
+</div></details>
+<details class="grp" open><summary>Projects</summary><div class="gb"><div id="fProj"></div><button class="btn line sm" type="button" data-add="proj">Add project</button></div></details>
+<details class="grp"><summary>Internships and experience</summary><div class="gb"><div id="fExp"></div><button class="btn line sm" type="button" data-add="exp">Add internship</button></div></details>
+<details class="grp"><summary>Certifications, coursework, achievements, languages</summary><div class="gb stack">
+<div><label for="f-cert">Certifications, one per line</label><textarea id="f-cert" data-k="cert" rows="3"></textarea></div>
+<div><label for="f-ach">Achievements and activities, one per line</label><textarea id="f-ach" data-k="ach" rows="3"></textarea></div>
+<div><label for="f-course">Relevant coursework</label><input id="f-course" data-k="course" type="text" placeholder="Machine Learning, DBMS, Statistics"></div>
+<div><label for="f-lang">Languages</label><input id="f-lang" data-k="lang" type="text" placeholder="English, Tamil"></div>
+<div><label for="f-int">Interests (optional)</label><input id="f-int" data-k="int" type="text" placeholder="Chess, photography"></div>
+</div></details>
+<div class="row"><button class="btn line sm" type="button" id="loadSample">Load sample</button><button class="btn line sm" type="button" id="clearAll">Start fresh</button></div>
+<p class="status" id="fmsg" role="status"></p>
+</div>
+<div class="pv">
+<div class="tpls" role="radiogroup" aria-labelledby="tplH"><p class="kwh" id="tplH">Template</p><div class="tgrid">
+<button type="button" role="radio" data-tpl="classic" aria-checked="true"><span class="mini" aria-hidden="true"><span class="paper t-classic"></span></span><span class="tn">Classic <small>Free</small></span></button>
+<button type="button" role="radio" data-tpl="sidebar" aria-checked="false"><span class="mini" aria-hidden="true"><span class="paper t-sidebar"></span></span><span class="tn">Modern sidebar <small>Free</small></span></button>
+<button type="button" role="radio" data-tpl="compact" aria-checked="false"><span class="mini" aria-hidden="true"><span class="paper t-compact"></span></span><span class="tn">Compact fresher <small>Free</small></span></button>
+<button type="button" role="radio" data-tpl="minimal" aria-checked="false"><span class="mini" aria-hidden="true"><span class="paper t-minimal"></span></span><span class="tn">Minimal <small>Free</small></span></button>
+<button type="button" role="radio" data-tpl="pro" aria-checked="false"><span class="mini" aria-hidden="true"><span class="paper t-pro"></span></span><span class="tn">Kolam Pro <small>₹49</small></span></button>
+</div><p class="tnote" id="tplNote"></p></div>
+<div class="pvbar"><h3>Live resume</h3><button class="btn acc sm" type="button" id="dlPdf">Download PDF</button><button class="btn line sm" type="button" id="copyTxt">Copy text</button><button class="btn line sm" type="button" id="printIt">Print</button></div>
+<div class="paperwrap"><article class="paper" id="paper" aria-label="Resume preview"></article></div>
+<p class="sample" id="proNote" hidden>Kolam Pro preview. The free Classic download stays available.</p>
+<p class="sample" id="sampleNote">Sample details shown. Replace them with yours.</p>
+<p class="status" id="pmsg" role="status"></p>
+<div class="card health"><div class="hhead"><b>Resume health</b><span id="hScore">0</span></div><div class="meter"><i id="hBar" style="width:0"></i></div><ul id="hList"></ul><div id="hTipsBox" hidden><p class="kwh">Ideas to make it stronger</p><ul id="hTips"></ul></div></div>
+<div class="row"><a class="btn line sm" href="/job-match/">Check it against a job &rarr;</a></div>
+</div>
+</div>
+</div></section>
+
+</main>
+<div class="kband" aria-hidden="true"></div>
+
+<div class="dlg" id="proDlg" hidden><div class="dbox" role="dialog" aria-modal="true" aria-labelledby="proT">
+<p class="ta" lang="ta">சிறப்பு பதிப்பு</p>
+<h3 id="proT">Kolam Pro download, ₹49 one time</h3>
+<ul class="steps0"><li>Kolam Pro template with a coloured name and section headings, still one column and ATS-safe</li><li>A cover letter for each job you check</li><li>Unlimited job match checks and bullet rewrites</li></ul>
+<p class="prev">Preview only. Payments are not switched on yet, so nothing is charged.</p>
+<div class="btns"><button class="btn acc" type="button" id="proPay" disabled>Pay ₹49 with UPI · Coming soon</button><button class="btn line" type="button" id="proFree">Download free Classic</button><button class="btn ghost" type="button" id="proClose">Close</button></div>
+</div></div>
+
+
+<footer><span>CareerKolam · Free ATS resume builder for freshers in India</span><span><span class="tamil" lang="ta">கோலம்</span> is the pattern Tamil homes draw at the doorstep each morning to welcome a good day.</span><span>Your details stay in your browser.</span></footer>
+</body>
+</html>
