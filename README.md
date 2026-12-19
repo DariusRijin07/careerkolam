@@ -5,8 +5,9 @@ It has a Tamil heritage look (kolam patterns, Tamil section labels) in the Style
 
 - **Resume builder** with CGPA / percentage, projects, internships, certifications, coursework and a live preview
 - **Paste to fill**: paste an old resume or LinkedIn About and the form fills itself
-- **ATS-friendly PDF**: one column, real selectable text, A4 (made in the browser with jsPDF)
-- **Resume health**: checks for action verbs, numbers, weak phrases, length and contact details
+- **5 templates**: Classic, Modern sidebar, Compact fresher and Minimal (free), plus Kolam Pro. Pick one from live thumbnails of your own resume; the choice is saved.
+- **ATS-friendly PDF**: real selectable text, A4, made in the browser with jsPDF. Every template writes the text in reading order. The sidebar template only *looks* like two columns: its PDF has the main column first, then the side column.
+- **Resume health**: scored checks for contact details, summary length, hard vs soft skills, projects, action verbs, numbers, weak phrases and length, plus tips that never lower the score (prove soft skills, certificate issuer and year, language level, optional sections)
 - **Job post check**: match score with must-have vs nice-to-have skills, plus percentage, CGPA, batch-year, location and experience checks
 - **Kolam Pro template (₹49)**: shown as a preview. **Payments are switched off.**
 

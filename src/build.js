@@ -8,6 +8,7 @@ import { parse } from './parse.js';
 import { genSum } from './summary.js';
 import { PAYMENTS_ENABLED, PRO_PRICE_INR, STORAGE_KEY } from './config.js';
 import { $, dotLi, tipLi, msg as show, onOtherTabSave } from './ui.js';
+import { TEMPLATES, arrange, isPaid } from './templates.js';
 
 let S = load();
 let undoS = null;
@@ -42,14 +43,25 @@ function groups() {
 }
 
 /* ---------- preview ---------- */
+/** Resume HTML for a template. Same order as the PDF: header, main column, then side column. */
+function resumeHtml(m, tpl) {
+  const secs = (list) => list.map((s) => `<section><h4>${esc(s.t)}</h4>` + s.items.map((it) =>
+    `<div class="it">${it.h ? `<div class="ht"><b>${esc(it.h)}</b>${it.r ? `<span>${esc(it.r)}</span>` : ''}</div>` : ''}${it.sub ? `<div class="sb">${esc(it.sub)}</div>` : ''}${it.text ? `<p>${it.lab ? `<b>${esc(it.lab)}:</b> ` : ''}${esc(it.text)}</p>` : ''}${it.b?.length ? `<ul>${it.b.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>`).join('') + '</section>').join('');
+  const head = `<header><h3 class="rn">${esc(m.name || 'Your name')}</h3>${m.role ? `<div class="rr">${esc(m.role)}</div>` : ''}<div class="rc">${m.contact.map(esc).join(' · ') || '<span class="empty">Email · Phone · City · LinkedIn</span>'}</div></header>`;
+  if (!m.secs.length) return head + '<p class="empty" style="margin-top:20px">Your sections appear here as you fill the form.</p>';
+  const { main, side } = arrange(m, tpl);
+  return head + (side.length ? `<div class="cols"><div class="mainc">${secs(main)}</div><aside class="sidec">${secs(side)}</aside></div>` : secs(main));
+}
+
 function preview(m) {
-  let h = `<h3 class="rn">${esc(m.name || 'Your name')}</h3>${m.role ? `<div class="rr">${esc(m.role)}</div>` : ''}<div class="rc">${m.contact.map(esc).join(' · ') || '<span class="empty">Email · Phone · City · LinkedIn</span>'}</div>`;
-  for (const s of m.secs) {
-    h += `<h4>${esc(s.t.toUpperCase())}</h4>` + s.items.map((it) =>
-      `<div class="it">${it.h ? `<div class="ht"><b>${esc(it.h)}</b>${it.r ? `<span>${esc(it.r)}</span>` : ''}</div>` : ''}${it.sub ? `<div class="sb">${esc(it.sub)}</div>` : ''}${it.text ? `<p>${it.lab ? `<b>${esc(it.lab)}:</b> ` : ''}${esc(it.text)}</p>` : ''}${it.b?.length ? `<ul>${it.b.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>`).join('');
+  const paper = $('#paper');
+  paper.className = 'paper t-' + S.tpl;
+  paper.innerHTML = resumeHtml(m, S.tpl);
+  // Thumbnails show the person's own resume in every template.
+  for (const t of TEMPLATES) {
+    const mini = document.querySelector(`[data-tpl="${t.id}"] .mini .paper`);
+    if (mini) mini.innerHTML = resumeHtml(m, t.id);
   }
-  if (!m.secs.length) h += '<p class="empty" style="margin-top:20px">Your sections appear here as you fill the form.</p>';
-  $('#paper').innerHTML = h;
 }
 
 function drawHealth(m) {
@@ -65,10 +77,10 @@ function draw() {
   const m = model(S);
   preview(m); drawHealth(m);
   $('#sampleNote').hidden = !S.sample;
-  const pro = S.tpl === 'pro';
-  $('#paper').classList.toggle('pro', pro);
+  const pro = isPaid(S.tpl);
   $('#proNote').hidden = !pro;
-  document.querySelectorAll('[data-tpl]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.tpl === S.tpl)));
+  document.querySelectorAll('[data-tpl]').forEach((b) => { b.setAttribute('aria-checked', String(b.dataset.tpl === S.tpl)); b.tabIndex = b.dataset.tpl === S.tpl ? 0 : -1; });
+  $('#tplNote').textContent = TEMPLATES.find((t) => t.id === S.tpl).note;
   $('#dlPdf').textContent = pro ? 'Download Kolam Pro' : 'Download PDF';
 }
 
@@ -130,7 +142,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !dlg.hid
 $('#proFree').onclick = () => { dlg.hidden = true; download('classic'); };
 $('#proPay').disabled = !PAYMENTS_ENABLED;
 $('#proPay').textContent = PAYMENTS_ENABLED ? `Pay ₹${PRO_PRICE_INR} with UPI` : `Pay ₹${PRO_PRICE_INR} with UPI · Coming soon`;
-$('#dlPdf').onclick = () => { if (S.tpl === 'pro' && !PAYMENTS_ENABLED) openPro(); else download(S.tpl); };
+$('#dlPdf').onclick = () => { if (isPaid(S.tpl) && !PAYMENTS_ENABLED) openPro(); else download(S.tpl); };
 
 async function download(template) {
   const m = model(S);
@@ -154,3 +166,18 @@ async function download(template) {
 onOtherTabSave(STORAGE_KEY, () => { S = load(); groups(); draw(); });
 groups();
 draw();
+
+/* Template picker: arrow keys move between templates, like a radio group. */
+$('.tgrid').addEventListener('keydown', (e) => {
+  const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  if (!d) return;
+  e.preventDefault();
+  const bs = [...document.querySelectorAll('.tgrid [data-tpl]')];
+  const next = bs[(bs.indexOf(document.activeElement) + d + bs.length) % bs.length];
+  next.focus(); next.click();
+});
+/* Scale the thumbnails to their box. */
+const fitMini = () => document.querySelectorAll('.mini').forEach((x) => x.style.setProperty('--k', x.clientWidth / 520));
+new ResizeObserver(fitMini).observe($('.tgrid'));
+// On narrow screens the picker scrolls sideways: show the saved choice.
+{ const g = $('.tgrid'), b = g.querySelector('[aria-checked="true"]'); if (b) g.scrollLeft = b.offsetLeft - g.offsetLeft - 8; }

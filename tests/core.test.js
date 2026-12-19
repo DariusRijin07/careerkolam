@@ -6,6 +6,7 @@ import { parse } from '../src/parse.js';
 import { genSum } from '../src/summary.js';
 import { makePdf, clean, fileName } from '../src/pdf.js';
 import { clone } from '../src/utils.js';
+import { TEMPLATES, TEMPLATE_IDS, arrange, isPaid } from '../src/templates.js';
 
 const withJd = (jd, base = SAMPLE) => ({ ...clone(base), jd });
 
@@ -209,6 +210,38 @@ describe('storage', () => {
   });
 });
 
+describe('templates', () => {
+  it('lists four free templates and Kolam Pro as the paid one', () => {
+    expect(TEMPLATE_IDS).toEqual(['classic', 'sidebar', 'compact', 'minimal', 'pro']);
+    expect(TEMPLATES.filter((t) => !isPaid(t.id)).length).toBe(4);
+    expect(isPaid('pro')).toBe(true);
+  });
+
+  it('remembers a chosen template and resets an unknown one', () => {
+    expect(normalize({ ...clone(SAMPLE), tpl: 'sidebar' }).tpl).toBe('sidebar');
+    expect(normalize({ ...clone(SAMPLE), tpl: 'fancy' }).tpl).toBe('classic');
+  });
+
+  it('puts skills and extras in the side column, main content first', () => {
+    const { main, side } = arrange(model(clone(SAMPLE)), 'sidebar');
+    expect(main.map((s) => s.t)).toEqual(['Summary', 'Education', 'Projects', 'Internships and experience', 'Achievements and activities']);
+    expect(side.map((s) => s.t)).toEqual(['Skills', 'Relevant coursework', 'Certifications', 'Languages', 'Interests']);
+  });
+
+  it('puts education and projects first in Compact, with skills on one line', () => {
+    const { main, side } = arrange(model(clone(SAMPLE)), 'compact');
+    expect(side).toEqual([]);
+    expect(main.slice(0, 4).map((s) => s.t)).toEqual(['Summary', 'Education', 'Projects', 'Skills']);
+    expect(main[3].items).toHaveLength(1);
+    expect(main[3].items[0].text).toMatch(/^Languages: Python, SQL {2}\| {2}Tools:/);
+  });
+
+  it('keeps the section order of the model for Classic, Minimal and Pro', () => {
+    const m = model(clone(SAMPLE));
+    for (const id of ['classic', 'minimal', 'pro']) expect(arrange(m, id).main).toBe(m.secs);
+  });
+});
+
 describe('pdf', () => {
   it('makes a PDF with real, selectable text', () => {
     const m = model(clone(SAMPLE));
@@ -217,6 +250,37 @@ describe('pdf', () => {
     expect(raw).toContain('Priya Raman');
     expect(raw).toContain('EDUCATION');
     expect(fileName(m)).toBe('Priya_Raman_Resume.pdf');
+  });
+
+  it('writes every template in reading order, main column first', () => {
+    const m = model(clone(SAMPLE));
+    const pos = (raw, t) => raw.indexOf(`(${t})`);
+    for (const id of TEMPLATE_IDS) {
+      const raw = makePdf(m, { template: id }).output();
+      const H = (t) => (id === 'minimal' ? t : t.toUpperCase());
+      expect(pos(raw, 'Priya Raman'), id).toBeGreaterThan(0);
+      expect(pos(raw, 'Priya Raman'), id).toBeLessThan(pos(raw, H('Summary')));
+      expect(pos(raw, H('Summary')), id).toBeLessThan(pos(raw, H('Education')));
+      expect(pos(raw, H('Education')), id).toBeLessThan(pos(raw, H('Projects')));
+    }
+    // Sidebar: the side column is written after all the main content
+    const side = makePdf(m, { template: 'sidebar' }).output();
+    expect(pos(side, 'ACHIEVEMENTS AND ACTIVITIES')).toBeLessThan(pos(side, 'SKILLS'));
+    expect(pos(side, 'INTERNSHIPS AND EXPERIENCE')).toBeLessThan(pos(side, 'CERTIFICATIONS'));
+    // Compact: projects before skills, skills on one line of labelled groups
+    const comp = makePdf(m, { template: 'compact' }).output();
+    expect(pos(comp, 'PROJECTS')).toBeLessThan(pos(comp, 'SKILLS'));
+    expect(comp).toMatch(/Languages: Python, SQL {2}\| {2}Tools: Excel/);
+  });
+
+  it('keeps a long resume readable over several pages', () => {
+    const S = clone(SAMPLE);
+    for (let i = 0; i < 4; i++) S.proj.push(...clone(SAMPLE.proj));
+    for (const id of TEMPLATE_IDS) {
+      const d = makePdf(model(S), { template: id });
+      expect(d.getNumberOfPages(), id).toBeGreaterThan(1);
+      expect(d.getNumberOfPages(), id).toBeLessThan(4);
+    }
   });
 
   it('maps characters Helvetica cannot draw', () => {

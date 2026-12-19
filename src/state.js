@@ -1,3 +1,4 @@
+import { TEMPLATE_IDS } from './templates.js';
 import { clone } from './utils.js';
 import { STORAGE_KEY } from './config.js';
 
@@ -56,7 +57,7 @@ export function normalize(s) {
   S.p = Object.assign(clone(BLANK.p), S.p || {});
   for (const k of ['edu', 'proj', 'exp']) if (!Array.isArray(S[k])) S[k] = clone(BLANK[k]);
   for (const k of ['sum', 'skills', 'cert', 'ach', 'lang', 'course', 'int', 'jd']) if (typeof S[k] !== 'string') S[k] = '';
-  if (S.tpl !== 'pro') S.tpl = 'classic';
+  if (!TEMPLATE_IDS.includes(S.tpl)) S.tpl = 'classic';
   return S;
 }
 
