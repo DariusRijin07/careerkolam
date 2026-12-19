@@ -24,7 +24,9 @@ nav{position:sticky;top:0;z-index:20;backdrop-filter:saturate(180%) blur(18px);-
 nav .in{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:22px;height:52px;padding:0 20px}
 .brand{display:flex;align-items:center;gap:9px;font-weight:680;font-size:17px;color:var(--tx);text-decoration:none;margin-right:auto}
 nav a.l{color:var(--mu);text-decoration:none;font-size:13px}nav a.l:hover{color:var(--tx)}
-@media(max-width:640px){nav a.l{display:none}}
+nav a.l[aria-current=page]{color:var(--tx);font-weight:600}
+/* Small screens: the page links move to a second row under the logo. */
+@media(max-width:640px){nav .in{flex-wrap:wrap;height:auto;padding:8px 16px 10px;gap:6px 16px}nav .in::after{content:"";order:2;flex-basis:100%}nav a.l{order:3;white-space:nowrap}}
 nav .cta{background:var(--tx);color:var(--on);border-radius:99px;padding:6px 14px;font-size:13px;font-weight:600;text-decoration:none}
 
 /* hero */

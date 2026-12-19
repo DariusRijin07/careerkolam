@@ -34,11 +34,30 @@ Then open http://localhost:5173.
 | `npm run build` | Production build in `dist/` |
 | `npm run preview` | Serve the production build at http://localhost:4173 |
 
+## Pages
+
+| Address | File | What it is |
+| --- | --- | --- |
+| `/` | `index.html` | Home: what CareerKolam does, how to pass ATS |
+| `/build/` | `build/index.html` | Resume builder, live preview, resume health, PDF |
+| `/job-match/` | `job-match/index.html` | Check the saved resume against a job post |
+| `/pricing/` | `pricing/index.html` | Free plan and the paid previews |
+| `/faq/` | `faq/index.html` | Questions freshers ask |
+| (any other) | `404.html` | Page not found |
+
+The builder and the job match page share one resume saved in the browser (`localStorage`), so whatever you
+type on one page is there on the other, even in another tab.
+
 ## Project layout
 
 ```
-index.html          Page structure and SEO / FAQ structured data
-src/main.js         UI: form, live preview, health card, job check, Pro dialog
+index.html, build/, job-match/, pricing/, faq/, 404.html   The pages (shared nav and footer in each)
+src/common.js       Fonts and styles for every page
+src/home.js         Home page: hero kolam drawing
+src/build.js        Builder page: form, live preview, health card, PDF, Pro dialog
+src/jobmatch.js     Job match page
+src/page.js         Pages without tools (pricing, FAQ, 404)
+src/ui.js           Small shared UI helpers
 src/state.js        Empty state, sample resume, sample job, save/load
 src/resume.js       Resume model, plain-text export, health checks
 src/jobcheck.js     Job post analysis (skills, cut-offs, batch, location)
@@ -49,32 +68,23 @@ src/pdf.js          PDF output (jsPDF, loaded only when someone downloads)
 src/kolam.js        Hero kolam drawing
 src/config.js       PAYMENTS_ENABLED switch and Pro price
 src/styles.css      Styles, StyleForge palette, light and dark
+public/_headers     Security headers and caching for Cloudflare Pages
+public/sitemap.xml  Page list for search engines
 tests/              Vitest tests
-netlify.toml        Netlify build settings and security headers
 ```
 
-## Deploy free on Netlify
+## Put it online (Cloudflare Pages, like StyleForge)
 
-Nothing has been deployed yet. When you're ready, pick one of these:
+It's live at https://careerkolam.pages.dev (Cloudflare Pages project `careerkolam`).
 
-**A. From GitHub (redeploys on every push)**
-1. Push this folder to a GitHub repository.
-2. In Netlify: *Add new site → Import an existing project → GitHub*, and pick the repo.
-3. Netlify reads `netlify.toml`, so the build command (`npm run build`) and publish folder (`dist`) are filled in. Click *Deploy*.
-
-**B. Drag and drop (no Git needed)**
-1. Run `npm run build`.
-2. Drag the `dist` folder onto https://app.netlify.com/drop.
-
-**C. Netlify CLI**
+1. Run `npm run build`. The finished site is in `dist/`.
+2. Upload it:
 
 ```powershell
-npx netlify-cli deploy --build
+npx wrangler pages deploy dist --project-name careerkolam --branch main
 ```
 
-That gives you a draft URL. Add `--prod` when you're happy with it.
-
-After the first deploy, you can add a `<link rel="canonical">` and an `og:url` with the final address in `index.html`.
+Or drag the `dist` folder onto the project's page in the Cloudflare dashboard (Deployments, then Create deployment).
 
 ## Turning on payments later
 
@@ -82,10 +92,10 @@ After the first deploy, you can add a `<link rel="canonical">` and an `og:url` w
 downloaded, and every Pay button is disabled. Before switching it on you need:
 
 1. A payment provider account (for example Razorpay, which supports UPI) with KYC done.
-2. A small server-side function (for example a Netlify Function) that creates orders and **verifies the
+2. A small server-side function (for example a Cloudflare Pages Function) that creates orders and **verifies the
    payment signature**. Never unlock Pro from browser-only code: it's trivial to bypass.
 3. A refund policy, terms and a privacy page, which Indian payment providers ask for.
-4. An update to the Content-Security-Policy in `netlify.toml` to allow the provider's checkout script.
+4. An update to the Content-Security-Policy in `public/_headers` to allow the provider's checkout script.
 
 ## Privacy
 

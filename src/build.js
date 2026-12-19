@@ -1,19 +1,14 @@
-import '@fontsource-variable/inter';
-import '@fontsource/catamaran/500.css';
-import '@fontsource/catamaran/600.css';
-import '@fontsource/catamaran/700.css';
-import './styles.css';
-
-import { esc, clone, lines } from './utils.js';
-import { BLANK, SAMPLE, SAMPLE_JD, load, save as persist } from './state.js';
+// Resume builder page: form, live preview, resume health, PDF and the Kolam Pro dialog.
+// The job post itself is checked on /job-match/; both pages share the saved resume.
+import './common.js';
+import { esc, clone } from './utils.js';
+import { BLANK, SAMPLE, load, save as persist } from './state.js';
 import { model, plain, health } from './resume.js';
-import { analyseJob } from './jobcheck.js';
 import { parse } from './parse.js';
 import { genSum } from './summary.js';
-import { PAYMENTS_ENABLED, PRO_PRICE_INR } from './config.js';
-import { drawKolam } from './kolam.js';
+import { PAYMENTS_ENABLED, PRO_PRICE_INR, STORAGE_KEY } from './config.js';
+import { $, dotLi, msg as show, onOtherTabSave } from './ui.js';
 
-const $ = (s) => document.querySelector(s);
 let S = load();
 let undoS = null;
 const save = () => persist(S);
@@ -44,7 +39,6 @@ function groups() {
   $('#fProj').innerHTML = S.proj.map((e, i) => `<div class="ent"><div class="g2">${fld(`proj.${i}.t`, 'Project title')}${fld(`proj.${i}.tech`, 'Tools used', 'text', 'Python, SQL')}${fld(`proj.${i}.l`, 'Link (GitHub or live demo)', 'url', 'github.com/you/project', 'full')}${ta(`proj.${i}.b`, 'What you did and the result, one point per line', 'Built … that … by …', 3)}</div>${rmB('proj.' + i)}</div>`).join('');
   $('#fExp').innerHTML = S.exp.map((e, i) => `<div class="ent"><div class="g2">${fld(`exp.${i}.t`, 'Role', 'text', 'Data Analytics Intern')}${fld(`exp.${i}.org`, 'Company')}${fld(`exp.${i}.dur`, 'Dates', 'text', 'Jun – Jul 2025', 'full')}${ta(`exp.${i}.b`, 'What you did and the result, one point per line', '', 3)}</div>${rmB('exp.' + i)}</div>`).join('');
   for (const k of ['sum', 'skills', 'cert', 'ach', 'lang', 'course', 'int']) $('#' + fid(k)).value = S[k] || '';
-  $('#jd').value = S.jd || '';
 }
 
 /* ---------- preview ---------- */
@@ -58,10 +52,6 @@ function preview(m) {
   $('#paper').innerHTML = h;
 }
 
-const OK = '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
-const NO = '<svg viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01"/></svg>';
-const dotLi = (ok, text) => `<li><span class="dot ${ok ? 'y' : 'n'}">${ok ? OK : NO}</span><span>${esc(text)}</span></li>`;
-
 function drawHealth(m) {
   const { score, items } = health(S, m);
   $('#hScore').textContent = score;
@@ -69,29 +59,9 @@ function drawHealth(m) {
   $('#hList').innerHTML = items.map((x) => dotLi(x.ok, x.text)).join('');
 }
 
-const ring = (v) => `<svg class="ring" viewBox="0 0 100 100" role="img" aria-label="${v} percent match"><circle class="t" cx="50" cy="50" r="40"/><circle class="v" cx="50" cy="50" r="40" pathLength="100" stroke-dasharray="${Math.max(v, 0.5)} 100"/><text x="50" y="58" text-anchor="middle">${v}</text></svg>`;
-
-function drawCheck(m) {
-  const o = $('#ckOut');
-  const r = analyseJob(S, m);
-  if (r.empty) {
-    o.innerHTML = `<div class="score">${ring(0)}<div><h3>Paste a job post</h3><p class="mini">You'll get a match score, the must-have and nice-to-have skills, what your resume is missing, and checks on marks, batch and location.</p></div></div>`;
-    return;
-  }
-  const chips = (a) => a.map((x) => `<button type="button" data-addsk="${esc(x.name)}">+ ${esc(x.name)}</button>`).join('');
-  const showTitle = r.title && r.title.toLowerCase() !== S.p.role.trim().toLowerCase();
-  o.innerHTML = `<div class="score">${ring(r.pct)}<div><h3>${esc(r.verdict)}</h3><p class="mini">${r.hit.length} of ${r.found.length} skills in this post show on your resume. Must-haves count double.</p>${showTitle ? `<button class="btn ghost" type="button" id="useTitle" data-t="${esc(r.title)}">Use “${esc(r.title)}” as my target role</button>` : ''}</div></div>
- ${r.mustMiss.length ? `<p class="kwh">Must-haves missing. Add only the ones you really have.</p><div class="kw">${chips(r.mustMiss)}</div>` : ''}
- ${r.niceMiss.length ? `<p class="kwh">Nice to have, missing</p><div class="kw">${chips(r.niceMiss)}</div>` : ''}
- ${r.hit.length ? `<p class="kwh">Already on your resume</p><div class="kw">${r.hit.map((x) => `<span class="ok">${esc(x.name)}</span>`).join('')}</div>` : ''}
- ${r.repeated.length ? `<p class="kwh">Words the post repeats that your resume doesn't use</p><div class="kw">${r.repeated.map(([k, c]) => `<span>${esc(k)} ×${c}</span>`).join('')}</div>` : ''}
- ${r.notes.length ? `<div class="notes"><ul>${r.notes.map(([y, t]) => dotLi(y, t)).join('')}</ul></div>` : ''}
- ${r.mustMiss.length ? `<p class="note">Tip: if you have ${esc(r.mustMiss.slice(0, 2).map((x) => x.name).join(' or '))}, show it in a project point too, not just in Skills.</p>` : ''}`;
-}
-
 function draw() {
   const m = model(S);
-  preview(m); drawHealth(m); drawCheck(m);
+  preview(m); drawHealth(m);
   $('#sampleNote').hidden = !S.sample;
   const pro = S.tpl === 'pro';
   $('#paper').classList.toggle('pro', pro);
@@ -100,15 +70,8 @@ function draw() {
   $('#dlPdf').textContent = pro ? 'Download Kolam Pro' : 'Download PDF';
 }
 
-function msg(id, text, undo) {
-  const el = $(id);
-  el.textContent = text;
-  if (!undo) return;
-  const b = document.createElement('button');
-  b.type = 'button'; b.className = 'btn ghost'; b.textContent = 'Undo';
-  b.onclick = () => { if (undoS) { S = undoS; undoS = null; groups(); draw(); save(); el.textContent = 'Put back.'; } };
-  el.append(' ', b);
-}
+const undo = () => { if (undoS) { S = undoS; undoS = null; groups(); draw(); save(); } };
+const msg = (id, text, withUndo) => show(id, text, withUndo ? undo : null);
 function replace(next, text) { undoS = clone(S); S = next; groups(); draw(); save(); msg('#fmsg', text, true); }
 
 /* ---------- events ---------- */
@@ -116,7 +79,7 @@ document.addEventListener('input', (e) => {
   const k = e.target.dataset?.k;
   if (!k) return;
   set(k, e.target.value);
-  if (k !== 'jd') S.sample = false;
+  S.sample = false;
   save(); draw();
 });
 
@@ -138,14 +101,7 @@ document.addEventListener('click', (e) => {
     groups(); draw(); save(); msg('#fmsg', 'Removed.', true);
     return;
   }
-  if (t.dataset.tpl) { S.tpl = t.dataset.tpl; save(); draw(); return; }
-  if (t.id === 'useTitle') { S.p.role = t.dataset.t; $('#f-p-role').value = S.p.role; save(); draw(); msg('#pmsg', 'Target role set to ' + S.p.role + '.'); return; }
-  if (t.dataset.addsk) {
-    const s = t.dataset.addsk, ls = lines(S.skills);
-    if (ls.length) ls[ls.length - 1] += /[:,]\s*$/.test(ls.at(-1)) ? ' ' + s : ', ' + s;
-    else ls.push(s);
-    S.skills = ls.join('\n'); $('#f-skills').value = S.skills; save(); draw();
-  }
+  if (t.dataset.tpl) { S.tpl = t.dataset.tpl; save(); draw(); }
 });
 
 $('#doParse').onclick = () => {
@@ -156,8 +112,6 @@ $('#doParse').onclick = () => {
 $('#genSum').onclick = () => { undoS = clone(S); S.sum = genSum(S); S.sample = false; $('#f-sum').value = S.sum; save(); draw(); msg('#fmsg', 'Summary written. Edit it so it sounds like you.', true); };
 $('#loadSample').onclick = () => { const n = clone(SAMPLE); n.jd = S.jd; replace(n, 'Sample loaded.'); };
 $('#clearAll').onclick = () => { const n = clone(BLANK); n.jd = S.jd; replace(n, 'Cleared.'); };
-$('#sampleJd').onclick = () => { S.jd = SAMPLE_JD; $('#jd').value = S.jd; save(); draw(); };
-$('#clearJd').onclick = () => { S.jd = ''; $('#jd').value = ''; save(); draw(); };
 $('#copyTxt').onclick = async () => {
   try { await navigator.clipboard.writeText(plain(model(S))); msg('#pmsg', 'Resume text copied. Paste it into job portal forms.'); }
   catch { msg('#pmsg', 'Copying is blocked here. Select the text in the preview instead.'); }
@@ -194,6 +148,7 @@ async function download(template) {
 }
 
 /* ---------- start ---------- */
-drawKolam($('#heroKolam'));
+// The job match page can add skills or set the target role in another tab.
+onOtherTabSave(STORAGE_KEY, () => { S = load(); groups(); draw(); });
 groups();
 draw();
