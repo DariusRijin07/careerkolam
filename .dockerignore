@@ -1,0 +1,9 @@
+node_modules
+dist
+.venv
+.git
+.netlify
+__pycache__
+.pytest_cache
+tests
+*.log

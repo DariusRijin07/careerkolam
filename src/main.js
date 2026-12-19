@@ -6,10 +6,8 @@ import './styles.css';
 
 import { esc, clone, lines } from './utils.js';
 import { BLANK, SAMPLE, SAMPLE_JD, load, save as persist } from './state.js';
-import { model, plain, health } from './resume.js';
-import { analyseJob } from './jobcheck.js';
-import { parse } from './parse.js';
-import { genSum } from './summary.js';
+import { model, plain } from './resume.js';
+import { check, parseText, writeSummary } from './api.js';
 import { PAYMENTS_ENABLED, PRO_PRICE_INR } from './config.js';
 import { drawKolam } from './kolam.js';
 
@@ -62,20 +60,20 @@ const OK = '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 const NO = '<svg viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01"/></svg>';
 const dotLi = (ok, text) => `<li><span class="dot ${ok ? 'y' : 'n'}">${ok ? OK : NO}</span><span>${esc(text)}</span></li>`;
 
-function drawHealth(m) {
-  const { score, items } = health(S, m);
-  $('#hScore').textContent = score;
-  $('#hBar').style.width = score + '%';
-  $('#hList').innerHTML = items.map((x) => dotLi(x.ok, x.text)).join('');
+function drawHealth(h) {
+  $('#hScore').textContent = h.score;
+  $('#hBar').style.width = h.score + '%';
+  $('#hList').innerHTML = h.items.map((x) => dotLi(x.ok, x.text)).join('');
 }
 
 const ring = (v) => `<svg class="ring" viewBox="0 0 100 100" role="img" aria-label="${v} percent match"><circle class="t" cx="50" cy="50" r="40"/><circle class="v" cx="50" cy="50" r="40" pathLength="100" stroke-dasharray="${Math.max(v, 0.5)} 100"/><text x="50" y="58" text-anchor="middle">${v}</text></svg>`;
 
-function drawCheck(m) {
+const EMPTY_JOB = `<div class="score">${ring(0)}<div><h3>Paste a job post</h3><p class="mini">You'll get a match score, the must-have and nice-to-have skills, what your resume is missing, and checks on marks, batch and location.</p></div></div>`;
+
+function drawCheck(r) {
   const o = $('#ckOut');
-  const r = analyseJob(S, m);
   if (r.empty) {
-    o.innerHTML = `<div class="score">${ring(0)}<div><h3>Paste a job post</h3><p class="mini">You'll get a match score, the must-have and nice-to-have skills, what your resume is missing, and checks on marks, batch and location.</p></div></div>`;
+    o.innerHTML = EMPTY_JOB;
     return;
   }
   const chips = (a) => a.map((x) => `<button type="button" data-addsk="${esc(x.name)}">+ ${esc(x.name)}</button>`).join('');
@@ -89,9 +87,34 @@ function drawCheck(m) {
  ${r.mustMiss.length ? `<p class="note">Tip: if you have ${esc(r.mustMiss.slice(0, 2).map((x) => x.name).join(' or '))}, show it in a project point too, not just in Skills.</p>` : ''}`;
 }
 
+/* The checks run on the Python server. Ask again a moment after typing stops,
+   and only draw the newest answer. */
+let seq = 0, timer = 0, slow = 0;
+function scheduleCheck(wait = 250) {
+  clearTimeout(timer);
+  if (!S.jd.trim()) $('#ckOut').innerHTML = EMPTY_JOB;
+  timer = setTimeout(runCheck, wait);
+}
+async function runCheck() {
+  const my = ++seq;
+  clearTimeout(slow);
+  slow = setTimeout(() => { if (my === seq) $('#ckStatus').textContent = 'Waking up the checker, this can take up to a minute…'; }, 2500);
+  try {
+    const r = await check(S);
+    if (my !== seq) return;
+    drawHealth(r.health); drawCheck(r.job);
+    $('#ckStatus').textContent = '';
+  } catch {
+    if (my !== seq) return;
+    $('#ckStatus').innerHTML = 'Couldn’t reach the checker. Check your internet. <button class="btn ghost" type="button" id="retryCheck">Try again</button>';
+  } finally {
+    if (my === seq) clearTimeout(slow);
+  }
+}
+
 function draw() {
   const m = model(S);
-  preview(m); drawHealth(m); drawCheck(m);
+  preview(m); scheduleCheck();
   $('#sampleNote').hidden = !S.sample;
   const pro = S.tpl === 'pro';
   $('#paper').classList.toggle('pro', pro);
@@ -139,6 +162,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (t.dataset.tpl) { S.tpl = t.dataset.tpl; save(); draw(); return; }
+  if (t.id === 'retryCheck') { $('#ckStatus').textContent = 'Checking…'; runCheck(); return; }
   if (t.id === 'useTitle') { S.p.role = t.dataset.t; $('#f-p-role').value = S.p.role; save(); draw(); msg('#pmsg', 'Target role set to ' + S.p.role + '.'); return; }
   if (t.dataset.addsk) {
     const s = t.dataset.addsk, ls = lines(S.skills);
@@ -148,12 +172,27 @@ document.addEventListener('click', (e) => {
   }
 });
 
+/** Disable a button while its server call runs, so a double click sends one request. */
+async function busy(btn, text, fn) {
+  btn.disabled = true;
+  msg('#fmsg', text);
+  try { await fn(); }
+  catch (err) { msg('#fmsg', 'Couldn’t reach the server. ' + (err?.message || 'Check your internet and try again.')); }
+  finally { btn.disabled = false; }
+}
 $('#doParse').onclick = () => {
   const v = $('#raw').value.trim();
   if (!v) { msg('#fmsg', 'Paste your details in the box first.'); return; }
-  replace(parse(v, S.jd), 'Filled from your text. Check each part below.');
+  busy($('#doParse'), 'Reading your text…', async () => {
+    const { resume } = await parseText(v, S.jd);
+    replace(resume, 'Filled from your text. Check each part below.');
+  });
 };
-$('#genSum').onclick = () => { undoS = clone(S); S.sum = genSum(S); S.sample = false; $('#f-sum').value = S.sum; save(); draw(); msg('#fmsg', 'Summary written. Edit it so it sounds like you.', true); };
+$('#genSum').onclick = () => busy($('#genSum'), 'Writing a summary…', async () => {
+  const { summary } = await writeSummary(S);
+  undoS = clone(S); S.sum = summary; S.sample = false; $('#f-sum').value = S.sum; save(); draw();
+  msg('#fmsg', 'Summary written. Edit it so it sounds like you.', true);
+});
 $('#loadSample').onclick = () => { const n = clone(SAMPLE); n.jd = S.jd; replace(n, 'Sample loaded.'); };
 $('#clearAll').onclick = () => { const n = clone(BLANK); n.jd = S.jd; replace(n, 'Cleared.'); };
 $('#sampleJd').onclick = () => { S.jd = SAMPLE_JD; $('#jd').value = S.jd; save(); draw(); };

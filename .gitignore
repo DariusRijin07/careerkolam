@@ -3,3 +3,8 @@ dist/
 .netlify/
 .DS_Store
 *.log
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/

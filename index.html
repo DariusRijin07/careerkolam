@@ -13,7 +13,7 @@
 <meta property="og:title" content="CareerKolam: free ATS resume builder for Indian freshers">
 <meta property="og:description" content="Build a clean one-page resume, download the PDF and see what a job post wants that your resume is missing.">
 <meta name="twitter:card" content="summary">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"CareerKolam","applicationCategory":"BusinessApplication","operatingSystem":"Any","inLanguage":"en-IN","description":"Free ATS-friendly resume builder and job post keyword checker for freshers in India.","offers":{"@type":"Offer","price":"0","priceCurrency":"INR"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is an ATS-friendly resume?","acceptedAnswer":{"@type":"Answer","text":"Many companies use an applicant tracking system (ATS) to read resumes before a person does. An ATS-friendly resume uses one column, standard headings like Education and Skills, real text instead of images, and the keywords from the job post."}},{"@type":"Question","name":"Is CareerKolam free?","acceptedAnswer":{"@type":"Answer","text":"Yes. Building your resume, downloading the PDF and checking it against job posts are free."}},{"@type":"Question","name":"What is the best resume format for freshers in India?","acceptedAnswer":{"@type":"Answer","text":"One page, in this order: contact details, a 2 to 4 line summary, education, skills, projects, internships, certifications and achievements. Projects with clear results matter most when you have little work experience."}},{"@type":"Question","name":"Should a fresher add 10th and 12th marks?","acceptedAnswer":{"@type":"Answer","text":"Many Indian recruiters and campus drives still ask for them, so freshers usually list 10th and 12th percentages under Education. Once you have work experience you can drop them."}},{"@type":"Question","name":"Should I add a photo to my resume?","acceptedAnswer":{"@type":"Answer","text":"For most private company jobs, no. A photo takes space, some ATS software cannot read it, and recruiters judge your skills, not your picture."}},{"@type":"Question","name":"Is my data stored on your servers?","acceptedAnswer":{"@type":"Answer","text":"No. Your details stay in your own browser on this device."}}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"CareerKolam","applicationCategory":"BusinessApplication","operatingSystem":"Any","inLanguage":"en-IN","description":"Free ATS-friendly resume builder and job post keyword checker for freshers in India.","offers":{"@type":"Offer","price":"0","priceCurrency":"INR"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is an ATS-friendly resume?","acceptedAnswer":{"@type":"Answer","text":"Many companies use an applicant tracking system (ATS) to read resumes before a person does. An ATS-friendly resume uses one column, standard headings like Education and Skills, real text instead of images, and the keywords from the job post."}},{"@type":"Question","name":"Is CareerKolam free?","acceptedAnswer":{"@type":"Answer","text":"Yes. Building your resume, downloading the PDF and checking it against job posts are free."}},{"@type":"Question","name":"What is the best resume format for freshers in India?","acceptedAnswer":{"@type":"Answer","text":"One page, in this order: contact details, a 2 to 4 line summary, education, skills, projects, internships, certifications and achievements. Projects with clear results matter most when you have little work experience."}},{"@type":"Question","name":"Should a fresher add 10th and 12th marks?","acceptedAnswer":{"@type":"Answer","text":"Many Indian recruiters and campus drives still ask for them, so freshers usually list 10th and 12th percentages under Education. Once you have work experience you can drop them."}},{"@type":"Question","name":"Should I add a photo to my resume?","acceptedAnswer":{"@type":"Answer","text":"For most private company jobs, no. A photo takes space, some ATS software cannot read it, and recruiters judge your skills, not your picture."}},{"@type":"Question","name":"Is my data stored on your servers?","acceptedAnswer":{"@type":"Answer","text":"No. When you check your resume, fill the form from pasted text or ask for a summary, your details are sent to our server to check, then forgotten: nothing is stored or logged. Your saved resume stays in your own browser on this device."}}]}]}</script>
 <script type="module" src="/src/main.js"></script>
 </head>
 <body>
@@ -32,7 +32,7 @@
 <h1>Your first job starts with <span class="gt">getting shortlisted.</span></h1>
 <p class="lead">Paste your details, get a clean one-page resume that resume-scanning software can read, then check it against any job post to see what's missing.</p>
 <div class="btns"><a class="btn acc" href="#build">Build my resume</a><a class="btn line" href="#check">Check against a job</a></div>
-<div class="facts"><span><b>Free</b> to build and download</span><span><b>One page</b>, one column, real text</span><span><b>Stays</b> in your browser</span></div>
+<div class="facts"><span><b>Free</b> to build and download</span><span><b>One page</b>, one column, real text</span><span><b>Not stored</b> on our server</span></div>
 </div>
 <div class="mock" aria-hidden="true">
 <svg class="kolam" id="heroKolam" aria-hidden="true"></svg>
@@ -85,6 +85,7 @@
 <p class="sample" id="sampleNote">Sample details shown. Replace them with yours.</p>
 <p class="status" id="pmsg" role="status"></p>
 <div class="card health"><div class="hhead"><b>Resume health</b><span id="hScore">0</span></div><div class="meter"><i id="hBar" style="width:0"></i></div><ul id="hList"></ul></div>
+<p class="status" id="ckStatus" role="status">Checking…</p>
 </div>
 </div>
 </div></section>
@@ -128,7 +129,7 @@
 <details><summary>What is the best resume format for freshers in India?</summary><p>One page, in this order: contact details, a 2 to 4 line summary, education, skills, projects, internships, certifications and achievements. Projects with clear results matter most when you have little work experience.</p></details>
 <details><summary>Should a fresher add 10th and 12th marks?</summary><p>Many Indian recruiters and campus drives still ask for them, so freshers usually list 10th and 12th percentages under Education. Once you have work experience you can drop them.</p></details>
 <details><summary>Should I add a photo to my resume?</summary><p>For most private company jobs, no. A photo takes space, some ATS software cannot read it, and recruiters judge your skills, not your picture.</p></details>
-<details><summary>Is my data stored on your servers?</summary><p>No. Your details stay in your own browser on this device.</p></details>
+<details><summary>Is my data stored on your servers?</summary><p>No. When you check your resume, fill the form from pasted text or ask for a summary, your details are sent to our server to check, then forgotten: nothing is stored or logged. Your saved resume stays in your own browser on this device.</p></details>
 </div>
 </div></section>
 </main>
@@ -142,6 +143,6 @@
 <div class="btns"><button class="btn acc" type="button" id="proPay" disabled>Pay ₹49 with UPI · Coming soon</button><button class="btn line" type="button" id="proFree">Download free Classic</button><button class="btn ghost" type="button" id="proClose">Close</button></div>
 </div></div>
 
-<footer><span>CareerKolam · Free ATS resume builder for freshers in India</span><span><span class="tamil" lang="ta">கோலம்</span> is the pattern Tamil homes draw at the doorstep each morning to welcome a good day.</span><span>Your details stay in your browser.</span></footer>
+<footer><span>CareerKolam · Free ATS resume builder for freshers in India</span><span><span class="tamil" lang="ta">கோலம்</span> is the pattern Tamil homes draw at the doorstep each morning to welcome a good day.</span><span>Your details are checked on our server, never stored.</span></footer>
 </body>
 </html>

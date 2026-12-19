@@ -1,4 +1,4 @@
-import { lines, bl, wc } from './utils.js';
+import { lines, bl } from './utils.js';
 
 export function skillLines(S) {
   return lines(S.skills).map((l) => {
@@ -51,25 +51,5 @@ export function plain(m) {
   return L.join('\n');
 }
 
-const VERBS = new Set('built developed designed created analysed analyzed automated implemented led managed organised organized improved reduced increased trained deployed cleaned visualised visualized wrote researched tested coordinated presented conducted launched optimised optimized collected processed achieved won delivered streamlined mentored handled recruited screened prepared found made ran set modelled modeled scraped predicted integrated migrated configured planned hosted raised taught supported resolved surveyed interviewed drafted'.split(' '));
-
-/** Resume health checks. Returns a 0-100 score and pass/fail items, failures first. */
-export function health(S, m) {
-  const all = [...S.proj, ...S.exp].flatMap((x) => bl(x.b));
-  const words = wc(plain(m)), sw = wc(S.sum);
-  const first = (b) => b.split(/\s+/)[0].toLowerCase().replace(/[^a-z]/g, '');
-  const c = [
-    [!!(S.p.email.trim() && S.p.phone.trim()), 'Email and phone are on top', 'Add your email and phone number'],
-    [/linkedin\.com/i.test(S.p.link), 'LinkedIn link added', 'Add your LinkedIn link, recruiters open it'],
-    [sw >= 20 && sw <= 75, 'Summary is 2 to 4 lines', 'Keep the summary to 2 to 4 lines, about 20 to 75 words'],
-    [S.proj.filter((x) => x.t).length >= 2, 'Two or more projects', 'Add at least 2 projects, they count most for freshers'],
-    [all.length > 0 && all.filter((b) => VERBS.has(first(b))).length / all.length >= 0.6, 'Points start with action verbs', 'Start points with verbs like Built, Analysed, Automated'],
-    [all.length > 0 && all.filter((b) => /\d/.test(b)).length >= Math.ceil(all.length / 3), 'Results have numbers', 'Put a number in a third of your points: rows, %, users, time saved'],
-    [!/\b(responsible for|worked on|helped in|various|etc)\b/i.test(all.join(' ')), 'No weak phrases', 'Swap "worked on" or "responsible for" for what you actually did'],
-    [!/(^|\s)I\s/.test(all.join(' ') + ' '), 'No "I" in the points', 'Drop "I" from your points'],
-    [words >= 200 && words <= 650, 'Fits on one page', 'Aim for 200 to 650 words so it fits one page (now ' + words + ')'],
-  ];
-  const score = Math.round((c.filter((x) => x[0]).length / c.length) * 100);
-  const items = c.map(([ok, good, bad]) => ({ ok, text: ok ? good : bad })).sort((a, b) => a.ok - b.ok);
-  return { score, items };
-}
+// Resume health, the job post check, the paste parser and the summary writer run on the
+// Python server (careerkolam/ and app.py). model() and plain() also exist there: keep them in step.
