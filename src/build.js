@@ -7,7 +7,7 @@ import { model, plain, health } from './resume.js';
 import { parse } from './parse.js';
 import { genSum } from './summary.js';
 import { PAYMENTS_ENABLED, PRO_PRICE_INR, STORAGE_KEY } from './config.js';
-import { $, dotLi, msg as show, onOtherTabSave } from './ui.js';
+import { $, dotLi, tipLi, msg as show, onOtherTabSave } from './ui.js';
 
 let S = load();
 let undoS = null;
@@ -53,10 +53,12 @@ function preview(m) {
 }
 
 function drawHealth(m) {
-  const { score, items } = health(S, m);
+  const { score, items, tips } = health(S, m);
   $('#hScore').textContent = score;
   $('#hBar').style.width = score + '%';
   $('#hList').innerHTML = items.map((x) => dotLi(x.ok, x.text)).join('');
+  $('#hTipsBox').hidden = !tips.length;
+  $('#hTips').innerHTML = tips.map(tipLi).join('');
 }
 
 function draw() {

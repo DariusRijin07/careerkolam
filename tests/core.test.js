@@ -38,6 +38,67 @@ describe('resume model', () => {
   });
 });
 
+describe('health rules', () => {
+  const run = (edit) => { const S = clone(SAMPLE); edit(S); return health(S, model(S)); };
+  const failed = (h) => h.items.filter((x) => !x.ok).map((x) => x.text);
+
+  it('gives the sample full marks and only gentle tips', () => {
+    const h = run(() => {});
+    expect(h.score).toBe(100);
+    expect(h.tips.join(' ')).toMatch(/number or a result/);
+    expect(h.tips.join(' ')).toMatch(/year you earned/);
+    expect(h.tips.join(' ')).toMatch(/how well you know each language/);
+  });
+
+  it('flags a skills list that is mostly soft skills', () => {
+    const h = run((S) => { S.skills = 'Communication, Teamwork, Leadership, Time management, Excel'; });
+    expect(failed(h).some((t) => /Most of your skills are soft skills \(4 of 5\)/.test(t))).toBe(true);
+    expect(run((S) => { S.skills = ''; }).items.find((x) => /Add your skills/.test(x.text)).ok).toBe(false);
+  });
+
+  it('does not count spoken languages as skills', () => {
+    const h = run((S) => { S.skills = 'Python, SQL\nEnglish, Tamil, Hindi, Communication'; });
+    expect(failed(h).some((t) => /soft skills/.test(t))).toBe(false);
+  });
+
+  it('asks for proof of soft skills that no point shows', () => {
+    const h = run((S) => { S.skills = 'Python, SQL, Excel, Leadership'; S.ach = ''; });
+    expect(h.tips.some((t) => /Back up Leadership/.test(t))).toBe(true);
+    const shown = run((S) => { S.skills = 'Python, SQL, Excel, Leadership'; S.ach = 'Led a team of 6 in the college fest'; });
+    expect(shown.tips.some((t) => /Back up/.test(t))).toBe(false);
+  });
+
+  it('asks for the issuer, then the year, of certifications', () => {
+    expect(run((S) => { S.cert = 'Python for Everybody'; }).tips.some((t) => /who issued “Python for Everybody”/.test(t))).toBe(true);
+    expect(run((S) => { S.cert = 'Python for Everybody (Coursera)'; }).tips.some((t) => /year you earned/.test(t))).toBe(true);
+    const done = run((S) => { S.cert = 'Python for Everybody (Coursera), 2024'; }).tips;
+    expect(done.some((t) => /issued|year you earned/.test(t))).toBe(false);
+  });
+
+  it('asks for a language level only when none is given', () => {
+    expect(run((S) => { S.lang = 'English (fluent), Tamil (native)'; }).tips.some((t) => /how well/.test(t))).toBe(false);
+    expect(run((S) => { S.lang = ''; }).tips.some((t) => /how well/.test(t))).toBe(false);
+  });
+
+  it('points to a bullet with no number or result', () => {
+    const h = run((S) => { S.exp[0].b = 'Built Excel reports for the sales team\nWrote SQL queries for reviews'; });
+    expect(h.tips.find((t) => /number or a result/.test(t))).toMatch(/“Built Excel reports for the sales team” and 1 more point/);
+  });
+
+  it('explains what is wrong with the summary', () => {
+    expect(failed(run((S) => { S.sum = ''; })).some((t) => /^Add a 2 to 4 line summary/.test(t))).toBe(true);
+    expect(failed(run((S) => { S.sum = 'Data analyst.'; })).some((t) => /^Your summary is 2 words\. Make it/.test(t))).toBe(true);
+    expect(failed(run((S) => { S.sum = 'word '.repeat(90); })).some((t) => /^Your summary is 90 words\. Cut it/.test(t))).toBe(true);
+  });
+
+  it('suggests optional sections without lowering the score', () => {
+    const h = run((S) => { S.ach = ''; S.int = ''; });
+    expect(h.score).toBe(100);
+    expect(h.tips.some((t) => /^Optional: add awards/.test(t))).toBe(true);
+    expect(h.tips.some((t) => /^Optional: a short Interests/.test(t))).toBe(true);
+  });
+});
+
 describe('job check', () => {
   it('splits must-haves from nice-to-haves', () => {
     const S = withJd(SAMPLE_JD);
@@ -116,6 +177,9 @@ NPTEL Java Programming`;
     expect(o.proj[0]).toMatchObject({ t: 'Bus pass app', tech: 'React, Node.js' });
     expect(o.exp[0]).toMatchObject({ t: 'Web Intern', org: 'Sample Infotech', dur: 'Jun - Aug 2024' });
     expect(o.cert).toBe('NPTEL Java Programming');
+    // Skill groups inside Skills stay there, with their labels
+    expect(o.skills).toBe('Languages: Java, Python\nTools: Git, MySQL');
+    expect(o.lang).toBe('');
   });
 
   it('keeps the job post the user already pasted', () => {

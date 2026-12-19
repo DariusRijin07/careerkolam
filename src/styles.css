@@ -145,7 +145,7 @@ input:focus,textarea:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 
 .health li,.notes li{display:flex;gap:10px;align-items:flex-start;margin:7px 0;font-size:15px;list-style:none}
 .health ul,.notes ul{padding:0;margin:0}
 .dot{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;margin-top:1px}
-.dot.y{background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--good)}.dot.n{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+.dot.y{background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--good)}.dot.n{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}.dot.t{background:color-mix(in srgb,var(--mu) 16%,transparent);color:var(--mu)}
 .dot svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .meter{height:6px;border-radius:9px;background:var(--s2);overflow:hidden;margin:6px 0 4px}.meter i{display:block;height:100%;background:var(--grad);border-radius:9px;transition:width .6s cubic-bezier(.2,.8,.2,1)}
 .hhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.hhead b{font-size:15px}.hhead span{font-size:28px;font-weight:720;letter-spacing:-.03em}

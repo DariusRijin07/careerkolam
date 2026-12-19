@@ -44,6 +44,8 @@ export function parse(txt, keepJd = '') {
     const inl = l.match(/^([A-Za-z ]{3,30}):\s*(.+)$/);
     if (inl) {
       const hh = HD.find(([r]) => r.test(inl[1].trim().toLowerCase()));
+      // Inside Skills, "Languages: Java" or "Tools: Git" is a skill group, not a new section.
+      if (hh && cur === 'skills' && (hh[1] === 'skills' || hh[1] === 'lang')) { buf.skills.push(l); continue; }
       if (hh) { cur = hh[1]; buf[cur].push(inl[2]); continue; }
     }
     (cur === 'top' ? top : buf[cur]).push(l);
