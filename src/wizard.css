@@ -1,0 +1,98 @@
+/* Step-by-step resume builder: side menu, one step at a time, live preview on the right. */
+.wbuild{padding:clamp(18px,3vw,32px) 16px clamp(48px,7vw,90px)}
+.wiz{--nav:272px;max-width:1440px;margin:0 auto;display:grid;grid-template-columns:var(--nav) minmax(0,1fr) minmax(0,.95fr);gap:22px;align-items:start;transition:grid-template-columns .5s cubic-bezier(.2,.8,.2,1)}
+.wiz.navclosed{--nav:0px}
+@media(max-width:1180px){.wiz{grid-template-columns:var(--nav) minmax(0,1fr)}.wpv{grid-column:2}}
+
+/* side menu */
+.wnav{position:sticky;top:64px;max-height:calc(100vh - 80px);overflow:hidden;border-radius:26px;background:var(--s1);border:1px solid var(--bd);box-shadow:0 30px 70px -44px rgba(0,0,0,.45);transition:opacity .35s,transform .5s cubic-bezier(.2,.8,.2,1),visibility .5s}
+.wnavin{width:272px;max-height:calc(100vh - 80px);overflow:auto;padding:16px 12px 18px;overscroll-behavior:contain}
+.wiz.navclosed .wnav{opacity:0;transform:translateX(-24px);visibility:hidden;border-color:transparent}
+.whead{display:flex;align-items:center;gap:12px;padding:4px 6px 12px;border-bottom:1px solid var(--bd);margin:0 0 6px}
+.whead .wring{width:52px;height:52px;flex:none}.whead .ring circle{stroke-width:11}
+.whead b{display:block;font-size:16px}.whead span{display:block;font-size:13px;color:var(--mu)}
+.wx{margin-left:auto;align-self:flex-start;width:36px;height:36px;border-radius:50%;border:0;background:var(--s2);color:var(--tx);display:grid;place-items:center;cursor:pointer}
+.wx svg,.wmenu svg,.si svg,.pi svg,.dlart svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.wgh{font-size:12px;font-weight:650;color:var(--mu);margin:14px 8px 6px;letter-spacing:.01em}
+.wsteps,.wtools{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.wsteps a,.wtools a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;color:var(--tx);text-decoration:none;font-size:14.5px;font-weight:550;min-height:44px;position:relative;transition:background .25s,transform .3s cubic-bezier(.34,1.56,.64,1)}
+.wsteps a:hover,.wtools a:hover{background:var(--s2)}
+.wsteps a:active,.wtools a:active{transform:scale(.98)}
+.wsteps a[aria-current],.wtools a.on{background:color-mix(in srgb,var(--ac) 13%,var(--s1))}
+.wsteps a[aria-current]:before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:3px;background:var(--grad)}
+.si{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--s2);color:var(--mu);flex:none;transition:background .3s,color .3s}
+.wsteps a[aria-current] .si,.wtools a.on .si{background:var(--grad);color:var(--onacc)}
+.sl{flex:1;min-width:0;line-height:1.2}.sl small{display:block;font-size:11.5px;color:var(--mu);font-weight:500}
+.sc{width:20px;height:20px;border-radius:50%;border:2px solid var(--fbd);flex:none;transition:all .35s cubic-bezier(.34,1.56,.64,1)}
+.wsteps a.done .sc{border-color:var(--good);background:var(--good) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='m6 12.5 4 4L18 8' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/></svg>") center/14px no-repeat;transform:scale(1.05)}
+.wall-t{display:flex;gap:10px;align-items:center;margin:16px 8px 0;font-size:14px;color:var(--mu);cursor:pointer}
+.wall-t input{width:18px;height:18px;accent-color:var(--ac)}
+
+/* top bar of the step area */
+.wmain{min-width:0}
+.wbar{display:flex;align-items:center;gap:12px;margin:0 0 14px;position:sticky;top:56px;z-index:5;padding:8px 0;background:linear-gradient(var(--bg) 70%,transparent)}
+.wmenu{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--bd);background:var(--s1);color:var(--tx);border-radius:99px;padding:0 14px;min-height:40px;font:600 14px/1 inherit;font-family:inherit;cursor:pointer;transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+.wmenu:hover{transform:scale(1.03)}
+.wwhere{font-size:14px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wprog{flex:1;height:5px;border-radius:9px;background:var(--s2);overflow:hidden;min-width:60px}
+.wprog i{display:block;height:100%;width:0;background:var(--grad);border-radius:9px;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.wmsg{margin:0 0 8px;min-height:0}.wmsg:empty{display:none}
+
+/* each step */
+.wstep{background:var(--s1);border:1px solid var(--bd);border-radius:28px;padding:clamp(18px,3vw,32px);box-shadow:0 40px 100px -60px var(--glow)}
+.wstep h2{font-size:clamp(32px,4.4vw,50px)}
+.wstep .sub{margin-bottom:22px}
+.wn{font-size:13px;font-weight:650;color:var(--ac);margin:0 0 4px}
+.wh{font-size:clamp(24px,2.8vw,32px);letter-spacing:-.03em;margin:0 0 16px}
+.wh:focus,.wstep h2:focus{outline:none}
+.wstep .stack{display:grid;gap:12px}
+.wfoot{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:24px 0 0;padding-top:18px;border-top:1px solid var(--bd)}
+.wfoot .btn.ghost{margin-left:auto}
+.wstep.in-fwd{animation:stepIn .55s cubic-bezier(.2,.8,.2,1) both}
+.wstep.in-back{animation:stepBack .55s cubic-bezier(.2,.8,.2,1) both}
+@keyframes stepIn{from{opacity:0;transform:translateX(36px) scale(.985)}}
+@keyframes stepBack{from{opacity:0;transform:translateX(-36px) scale(.985)}}
+.wiz.wall .wstep{margin:0 0 18px}.wiz.wall .wfoot{display:none}
+
+/* start: three ways in */
+.paths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 22px}
+@media(max-width:700px){.paths{grid-template-columns:minmax(0,1fr)}}
+.path{display:block;text-decoration:none;color:var(--tx);border:1px solid var(--bd);border-radius:22px;padding:16px;background:var(--bg);transition:transform .45s cubic-bezier(.34,1.56,.64,1),box-shadow .4s,border-color .3s}
+.path:hover{transform:translateY(-4px);box-shadow:0 26px 50px -32px rgba(0,0,0,.45);border-color:color-mix(in srgb,var(--ac) 45%,var(--bd))}
+.path b{display:block;font-size:17px;margin:10px 0 4px}.path span{display:block;color:var(--mu);font-size:14px}
+.pi{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--grad);color:var(--onacc)}
+.path .pi{display:grid}
+.pastebox{border-radius:22px;padding:16px;background:var(--s2);transition:box-shadow .6s}
+.pastebox.glow{box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 55%,transparent)}
+
+/* download step */
+.dlcard{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 16px;align-items:center;padding:18px;border-radius:22px;background:linear-gradient(var(--s1),var(--s1)) padding-box,var(--grad) border-box;border:1.5px solid transparent;margin:0 0 6px}
+.dlcard .pvbar{grid-column:1/-1;margin:0}
+.dlart{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:var(--grad);color:var(--onacc);animation:bob 2.4s ease-in-out infinite alternate}
+.dlart svg{width:24px;height:24px}
+.dlcard b{font-size:17px}
+.wstep .health{margin:18px 0 0}
+.nextup{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0 0}
+@media(max-width:640px){.nextup{grid-template-columns:minmax(0,1fr)}}
+.nextup .path b{margin-top:0}
+
+/* preview */
+.wpv{position:sticky;top:64px;min-width:0}
+.pvhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
+.pvhead h3{margin:0}
+.wpv .paperwrap{max-height:calc(100vh - 150px)}
+@media(max-width:1180px){.wpv{position:static}.wpv .paperwrap{max-height:none}}
+
+/* phones and tablets: the menu slides over the page */
+@media(max-width:980px){
+  .wiz,.wiz.navclosed{grid-template-columns:minmax(0,1fr);--nav:0px}
+  .wpv{grid-column:1}
+  .wnav{position:fixed;top:0;left:0;bottom:0;z-index:40;max-height:none;border-radius:0 26px 26px 0;transform:translateX(0);box-shadow:0 0 80px rgba(0,0,0,.35)}
+  .wnavin{max-height:100vh;height:100%;padding-top:20px}
+  .wiz.navclosed .wnav{transform:translateX(-105%);opacity:1}
+  .wscrim{position:fixed;inset:0;z-index:39;background:rgba(0,0,0,.4);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);animation:fadein .3s both}
+  .wbar{top:52px}
+}
+@media(max-width:640px){.wbar{top:76px}.wwhere{font-size:13px}}
+@keyframes fadein{from{opacity:0}}
+@media print{.wnav,.wbar,.wmain,.pvhead,.wscrim{display:none!important}.wiz{display:block}.wpv{position:static}#pvBody{display:block!important}}

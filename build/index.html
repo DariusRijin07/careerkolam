@@ -26,45 +26,102 @@
 </div></nav>
 
 <main id="main">
-<section class="band" id="build"><div class="wrap">
-<span class="ta" lang="ta">உருவாக்கு</span><h2>Build your resume.</h2>
-<p class="sub">Paste everything you have, or fill it in part by part. The resume on the right updates as you type.</p>
-<div class="two">
-<div class="glass" id="form">
-<details class="grp" id="gPaste"><summary>Paste your details <small>fastest way</small></summary><div class="gb">
+<section class="wbuild" id="build"><div class="wiz" id="wiz">
+
+<aside class="wnav" id="wnav" aria-label="Resume builder steps">
+<div class="wnavin">
+<div class="whead"><svg class="ring wring" viewBox="0 0 100 100" aria-hidden="true"><circle class="t" cx="50" cy="50" r="40"/><circle class="v" id="wRing" cx="50" cy="50" r="40" pathLength="100" stroke-dasharray="0 100"/></svg><div><b id="wPct">0% done</b><span id="wLeft">Let's build your resume</span></div><button class="wx" type="button" id="wClose" aria-label="Close the steps menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<p class="wgh">Build step by step</p>
+<ol class="wsteps"><li><a href="#start" data-step="start"><span class="si"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg></span><span class="sl"><small>Step 1</small>Start</span><span class="sc" aria-hidden="true"></span></a></li><li><a href="#basics" data-step="basics"><span class="si"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span><span class="sl"><small>Step 2</small>Basics and summary</span><span class="sc" aria-hidden="true"></span></a></li><li><a href="#education" data-step="education"><span class="si"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5zM6 11v5c3 2.5 9 2.5 12 0v-5"/></svg></span><span class="sl"><small>Step 3</small>Education</span><span class="sc" aria-hidden="true"></span></a></li><li><a href="#skills" data-step="skills"><span class="si"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M4 12h16M4 17h7"/></svg></span><span class="sl"><small>Step 4</small>Skills</span><span class="sc" aria-hidden="true"></span></a></li><li><a href="#projects" data-step="projects"><span class="si"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2 2h9v10H3z"/></svg></span><span class="sl"><small>Step 5</small>Projects</span><span class="sc" aria-hidden="true"></span></a></li><li><a href="#experience" data-step="experience"><span class="si"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v11H4zM9 8V5h6v3"/></svg></span><span class="sl"><small>Step 6</small>Internships</span><span class="sc" aria-hidden="true"></span></a></li><li><a href="#extras" data-step="extras"><span class="si"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z"/></svg></span><span class="sl"><small>Step 7</small>Extras</span><span class="sc" aria-hidden="true"></span></a></li><li><a href="#template" data-step="template"><span class="si"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v16H4zM14 4h6v7h-6zM14 14h6v6h-6z"/></svg></span><span class="sl"><small>Step 8</small>Template</span><span class="sc" aria-hidden="true"></span></a></li><li><a href="#download" data-step="download"><span class="si"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><span class="sl"><small>Step 9</small>Download PDF</span><span class="sc" aria-hidden="true"></span></a></li></ol>
+<p class="wgh">Tools</p>
+<ul class="wtools">
+<li><a href="#download" data-step="download"><span class="si"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><span class="sl">PDF download</span></a></li>
+<li><a href="#template" data-step="template"><span class="si"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v16H4zM14 4h6v7h-6zM14 14h6v6h-6z"/></svg></span><span class="sl">Templates</span></a></li>
+<li><a href="/job-match/"><span class="si"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 10m-6 0a6 6 0 1 0 12 0 6 6 0 1 0-12 0M15 15l5 5"/></svg></span><span class="sl">Job match</span></a></li>
+<li><a href="/interview/"><span class="si"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></span><span class="sl">Interview practice</span></a></li>
+<li><a href="/practice/"><span class="si"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9M12 7v5l3 3"/></svg></span><span class="sl">Job practice</span></a></li>
+</ul>
+<label class="wall-t"><input type="checkbox" id="wAll"> <span>Show everything on one page</span></label>
+</div>
+</aside>
+<div class="wscrim" id="wScrim" hidden></div>
+
+<div class="wmain">
+<div class="wbar"><button class="wmenu" type="button" id="wMenu" aria-controls="wnav" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Steps</span></button><span class="wwhere" id="wWhere" aria-live="polite"></span><div class="wprog" aria-hidden="true"><i id="wBar"></i></div></div>
+<p class="status wmsg" id="fmsg" role="status"></p>
+<div id="form">
+
+<section class="wstep" data-step="start" aria-labelledby="h-start">
+<span class="ta" lang="ta">உருவாக்கு</span><h2 id="h-start">Build your resume.</h2>
+<p class="sub">Go step by step, or paste what you have and jump straight to the download. Everything saves in your browser as you type.</p>
+<div class="paths">
+<a class="path" href="#basics" data-step="basics"><span class="pi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><b>Step by step</b><span>Nine short steps with tips, about 10 minutes.</span></a>
+<a class="path" href="#paste" data-paste><span class="pi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v4H8zM6 6H4v14h16V6h-2"/></svg></span><b>Quick build</b><span>Paste your old resume or notes, check it, download.</span></a>
+<a class="path" href="#download" data-step="download"><span class="pi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><b>Just download</b><span>Already filled in? Pick a template and get the PDF.</span></a>
+</div>
+<div class="pastebox" id="gPaste">
 <label for="raw">Paste your old resume, LinkedIn About, or notes</label>
 <textarea id="raw" rows="7" placeholder="Name, phone, email, then sections like Education, Skills, Projects, Internships, Certifications"></textarea>
-<div class="row"><button class="btn acc sm" type="button" id="doParse">Fill the form from this</button></div>
-<p class="hint">Use headings like Education, Skills and Projects so each part lands in the right place. Check the result below.</p>
-</div></details>
-<details class="grp" open><summary>Basics</summary><div class="gb"><div class="g2" id="fBasic"></div>
+<div class="row"><button class="btn acc sm" type="button" id="doParse">Fill my resume from this</button><button class="btn line sm" type="button" id="loadSample">Load sample</button><button class="btn line sm" type="button" id="clearAll">Start fresh</button></div>
+<p class="hint">Use headings like Education, Skills and Projects so each part lands in the right place. You can check every part after.</p>
+</div>
+</section>
+
+<section class="wstep" data-step="basics" aria-labelledby="h-basics" hidden>
+<p class="wn">Step 2 of 9</p><h3 class="wh" id="h-basics">Basics and summary</h3>
+<div class="g2" id="fBasic"></div>
 <div class="phrow"><label class="btn line sm" for="phIn">Add a photo (optional)</label><input id="phIn" class="vh" type="file" accept="image/jpeg,image/png,image/webp"><button class="btn ghost sm" type="button" id="phRm" hidden>Remove photo</button></div>
 <p class="hint">Only Navy column and Header band show it. Most IT companies and MNCs don't need a photo, and ATS software ignores it. Your photo stays in this browser.</p>
 <p class="status" id="phMsg" role="status"></p>
-</div></details>
-<details class="grp" open><summary>Summary</summary><div class="gb">
-<label for="f-sum">2 to 4 lines on who you are and the role you want</label>
+<label for="f-sum">Summary: 2 to 4 lines on who you are and the role you want</label>
 <textarea id="f-sum" data-k="sum" rows="4"></textarea>
 <div class="row"><button class="btn ghost" type="button" id="genSum">Write one for me</button></div>
-</div></details>
-<details class="grp" open><summary>Education</summary><div class="gb"><div id="fEdu"></div><button class="btn line sm" type="button" data-add="edu">Add education</button><p class="hint">Freshers in India usually list degree, 12th and 10th. Write CGPA as "CGPA 8.4" and marks as "91%".</p></div></details>
-<details class="grp" open><summary>Skills</summary><div class="gb">
+<div class="wfoot"><button class="btn line sm" type="button" data-go="start">Back</button><button class="btn acc sm" type="button" data-go="education">Next</button><a class="btn ghost" href="#download" data-step="download">Skip to download</a></div>
+</section>
+
+<section class="wstep" data-step="education" aria-labelledby="h-education" hidden>
+<p class="wn">Step 3 of 9</p><h3 class="wh" id="h-education">Education</h3>
+<div id="fEdu"></div><button class="btn line sm" type="button" data-add="edu">Add education</button><p class="hint">Freshers in India usually list degree, 12th and 10th. Write CGPA as "CGPA 8.4" and marks as "91%".</p>
+<div class="wfoot"><button class="btn line sm" type="button" data-go="basics">Back</button><button class="btn acc sm" type="button" data-go="skills">Next</button><a class="btn ghost" href="#download" data-step="download">Skip to download</a></div>
+</section>
+
+<section class="wstep" data-step="skills" aria-labelledby="h-skills" hidden>
+<p class="wn">Step 4 of 9</p><h3 class="wh" id="h-skills">Skills</h3>
 <label for="f-skills">One group per line, like "Tools: Excel, Power BI"</label>
-<textarea id="f-skills" data-k="skills" rows="4"></textarea>
-</div></details>
-<details class="grp" open><summary>Projects</summary><div class="gb"><div id="fProj"></div><button class="btn line sm" type="button" data-add="proj">Add project</button></div></details>
-<details class="grp"><summary>Internships and experience</summary><div class="gb"><div id="fExp"></div><button class="btn line sm" type="button" data-add="exp">Add internship</button></div></details>
-<details class="grp"><summary>Certifications, coursework, achievements, languages</summary><div class="gb stack">
+<textarea id="f-skills" data-k="skills" rows="5"></textarea>
+<p class="hint">Put the tools and technical skills you've actually used first. Prove soft skills in your project points instead.</p>
+<div class="wfoot"><button class="btn line sm" type="button" data-go="education">Back</button><button class="btn acc sm" type="button" data-go="projects">Next</button><a class="btn ghost" href="#download" data-step="download">Skip to download</a></div>
+</section>
+
+<section class="wstep" data-step="projects" aria-labelledby="h-projects" hidden>
+<p class="wn">Step 5 of 9</p><h3 class="wh" id="h-projects">Projects</h3>
+<div id="fProj"></div><button class="btn line sm" type="button" data-add="proj">Add project</button>
+<p class="hint">Projects count most for freshers. Start each point with a verb and add a number: rows, users, time saved.</p>
+<div class="wfoot"><button class="btn line sm" type="button" data-go="skills">Back</button><button class="btn acc sm" type="button" data-go="experience">Next</button><a class="btn ghost" href="#download" data-step="download">Skip to download</a></div>
+</section>
+
+<section class="wstep" data-step="experience" aria-labelledby="h-experience" hidden>
+<p class="wn">Step 6 of 9</p><h3 class="wh" id="h-experience">Internships and experience</h3>
+<div id="fExp"></div><button class="btn line sm" type="button" data-add="exp">Add internship</button>
+<p class="hint">No internship yet? That's fine. Skip this step; projects carry a fresher resume.</p>
+<div class="wfoot"><button class="btn line sm" type="button" data-go="projects">Back</button><button class="btn acc sm" type="button" data-go="extras">Next</button><a class="btn ghost" href="#download" data-step="download">Skip to download</a></div>
+</section>
+
+<section class="wstep" data-step="extras" aria-labelledby="h-extras" hidden>
+<p class="wn">Step 7 of 9</p><h3 class="wh" id="h-extras">Certifications, achievements and more</h3>
+<div class="stack">
 <div><label for="f-cert">Certifications, one per line</label><textarea id="f-cert" data-k="cert" rows="3"></textarea></div>
 <div><label for="f-ach">Achievements and activities, one per line</label><textarea id="f-ach" data-k="ach" rows="3"></textarea></div>
 <div><label for="f-course">Relevant coursework</label><input id="f-course" data-k="course" type="text" placeholder="Machine Learning, DBMS, Statistics"></div>
 <div><label for="f-lang">Languages</label><input id="f-lang" data-k="lang" type="text" placeholder="English, Tamil"></div>
 <div><label for="f-int">Interests (optional)</label><input id="f-int" data-k="int" type="text" placeholder="Chess, photography"></div>
-</div></details>
-<div class="row"><button class="btn line sm" type="button" id="loadSample">Load sample</button><button class="btn line sm" type="button" id="clearAll">Start fresh</button></div>
-<p class="status" id="fmsg" role="status"></p>
 </div>
-<div class="pv">
+<div class="wfoot"><button class="btn line sm" type="button" data-go="experience">Back</button><button class="btn acc sm" type="button" data-go="template">Choose a template</button><a class="btn ghost" href="#download" data-step="download">Skip to download</a></div>
+</section>
+
+<section class="wstep" data-step="template" aria-labelledby="h-template" hidden>
+<p class="wn">Step 8 of 9</p><h3 class="wh" id="h-template">Choose a template</h3>
+<p class="hint" style="margin-top:0">Each thumbnail shows your own resume. Classic is the safest for strict job portals.</p>
 <div class="tpls" role="radiogroup" aria-labelledby="tplH"><p class="kwh" id="tplH">Template</p><div class="tgrid">
 <button type="button" role="radio" data-tpl="classic" aria-checked="true"><span class="mini" aria-hidden="true"><span class="paper t-classic"></span></span><span class="tn">Classic <small>Free</small></span></button>
 <button type="button" role="radio" data-tpl="sidebar" aria-checked="false"><span class="mini" aria-hidden="true"><span class="paper t-sidebar"></span></span><span class="tn">Modern sidebar <small>Free</small></span></button>
@@ -76,15 +133,37 @@
 <button type="button" role="radio" data-tpl="band" aria-checked="false"><span class="mini" aria-hidden="true"><span class="paper t-band"></span></span><span class="tn">Header band <small>₹49</small></span></button>
 <button type="button" role="radio" data-tpl="editorial" aria-checked="false"><span class="mini" aria-hidden="true"><span class="paper t-editorial"></span></span><span class="tn">Editorial <small>₹49</small></span></button>
 </div><p class="tnote" id="tplNote"></p></div>
-<div class="pvbar"><h3>Live resume</h3><button class="btn acc sm" type="button" id="dlPdf">Download PDF</button><button class="btn line sm" type="button" id="copyTxt">Copy text</button><button class="btn line sm" type="button" id="printIt">Print</button></div>
+<div class="wfoot"><button class="btn line sm" type="button" data-go="extras">Back</button><button class="btn acc sm" type="button" data-go="download">Go to download</button><a class="btn ghost" href="#download" data-step="download">Skip to download</a></div>
+</section>
+
+<section class="wstep" data-step="download" aria-labelledby="h-download" hidden>
+<p class="wn">Step 9 of 9</p><h3 class="wh" id="h-download">Download your resume</h3>
+<div class="dlcard">
+<div class="dlart" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></div>
+<div><b id="dlWhat">Your resume as a one-page PDF</b><p class="hint" style="margin:2px 0 0">Real, selectable text that ATS software can read.</p></div>
+<div class="pvbar"><button class="btn acc" type="button" id="dlPdf">Download PDF</button><button class="btn line sm" type="button" id="copyTxt">Copy text</button><button class="btn line sm" type="button" id="printIt">Print</button><a class="btn ghost" href="#template" data-step="template">Change template</a></div>
+</div>
+<p class="status" id="pmsg" role="status"></p>
+<div class="card health" id="health"><div class="hhead"><b>Resume health</b><span id="hScore">0</span></div><div class="meter"><i id="hBar" style="width:0"></i></div><ul id="hList"></ul><div id="hTipsBox" hidden><p class="kwh">Ideas to make it stronger</p><ul id="hTips"></ul></div></div>
+<div class="nextup">
+<a class="path" href="/job-match/"><b>Check it against a job</b><span>See the must-have skills you show and miss.</span></a>
+<a class="path" href="/practice/"><b>Practise the interview</b><span>8 questions written for the job, free preview daily.</span></a>
+</div>
+<div class="wfoot"><button class="btn line sm" type="button" data-go="template">Back</button></div>
+</section>
+
+</div>
+</div>
+
+<aside class="wpv" aria-label="Live resume preview">
+<div class="pvhead"><h3>Live resume</h3><button class="btn ghost" type="button" id="pvToggle" aria-expanded="true">Hide preview</button></div>
+<div class="pvbody" id="pvBody">
 <div class="paperwrap"><article class="paper" id="paper" aria-label="Resume preview"></article></div>
 <p class="sample" id="proNote" hidden>Pro template preview. The free templates still download.</p>
 <p class="sample" id="sampleNote">Sample details shown. Replace them with yours.</p>
-<p class="status" id="pmsg" role="status"></p>
-<div class="card health"><div class="hhead"><b>Resume health</b><span id="hScore">0</span></div><div class="meter"><i id="hBar" style="width:0"></i></div><ul id="hList"></ul><div id="hTipsBox" hidden><p class="kwh">Ideas to make it stronger</p><ul id="hTips"></ul></div></div>
-<div class="row"><a class="btn line sm" href="/job-match/">Check it against a job &rarr;</a></div>
 </div>
-</div>
+</aside>
+
 </div></section>
 
 </main>

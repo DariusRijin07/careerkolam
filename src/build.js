@@ -10,6 +10,7 @@ import { PRO_PRICE_INR, STORAGE_KEY } from './config.js';
 import { payStatus, buy, restore, unlocked } from './pay.js';
 import { $, dotLi, tipLi, msg as show, onOtherTabSave } from './ui.js';
 import { TEMPLATES, arrange, isPaid, showsPhoto, ON_LINE } from './templates.js';
+import { startWizard } from './wizard.js';
 
 let S = load();
 let undoS = null;
@@ -101,6 +102,7 @@ function draw() {
   $('#phRm').hidden = !S.photo;
   $('#phMsg').textContent = S.photo ? 'Photo added. It shows in Navy column and Header band.' : '';
   $('#dlPdf').textContent = pro ? `Download ${tp.name}` : 'Download PDF';
+  $('#dlWhat').textContent = `${tp.name} template, as a one-page PDF`;
 }
 
 const undo = () => { if (undoS) { S = undoS; undoS = null; groups(); draw(); save(); } };
@@ -234,6 +236,7 @@ async function download(template) {
 }
 
 /* ---------- start ---------- */
+startWizard();
 // The job match page can add skills or set the target role in another tab.
 onOtherTabSave(STORAGE_KEY, () => { S = load(); groups(); draw(); });
 groups();
