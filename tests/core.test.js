@@ -437,3 +437,71 @@ describe('payments (browser)', () => {
     expect(unlocked('pro', 10, ['garbage'])).toBe(false);
   });
 });
+
+import { makeQuestions, gradeAnswers, practiceReady, softenOutcome } from '../server/practice.js';
+import { tokenFor } from '../src/pay.js';
+
+describe('job practice (server)', () => {
+  const kv = () => { const m = new Map(); return { m, get: async (k) => m.get(k) ?? null, put: async (k, v) => { m.set(k, v); } }; };
+  const base = { RAZORPAY_KEY_ID: 'rzp_test_abc', RAZORPAY_KEY_SECRET: 'shh-secret', ANTHROPIC_API_KEY: 'sk-test' };
+  const JD = 'Junior Data Analyst (Freshers), Chennai. Clean and analyse data with SQL and Python, build Power BI dashboards, present insights to business teams. Requirements: B.E/B.Tech, SQL, Excel, basic statistics.';
+  const msg = (obj) => new Response(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(obj) }], usage: { input_tokens: 10, output_tokens: 10 } }), { headers: { 'content-type': 'application/json' } });
+  const Q = { role: 'Junior Data Analyst', company: '', skills: ['SQL', 'Power BI'], questions: Array.from({ length: 8 }, (_, i) => ({ q: `Question ${i + 1}?`, kind: i === 0 ? 'hr' : 'technical', skill: 'SQL', look_for: ['a', 'b', 'c'] })) };
+  const G = { readiness: 140, summary: 'You will be selected for sure if you practise.', strengths: ['Clear SQL'], focus: [{ area: 'Numbers', why: 'w', how: 'h' }], answers: Array.from({ length: 8 }, () => ({ score: 12, went_well: 'ok', improve: ['x'], stronger_answer: 'y' })), plan: Array.from({ length: 7 }, (_, i) => ({ day: `Day ${i + 1}`, task: 't' })), keywords: ['SQL'] };
+
+  it('stays off until the AI key, the KV store and payments are all set', () => {
+    expect(practiceReady({})).toBe(false);
+    expect(practiceReady({ ...base })).toBe(false);
+    expect(practiceReady({ ...base, PRACTICE_KV: kv() })).toBe(true);
+  });
+
+  it('needs a live Job Hunt Pass, not Pro, and caps tests per pass', async () => {
+    const env = { ...base, PRACTICE_KV: kv(), PRACTICE_PER_PASS: '1' };
+    const pro = await makeToken(env.RAZORPAY_KEY_SECRET, { plan: 'pro', paymentId: 'pay_1' });
+    await expect(makeQuestions(env, { token: pro, jd: JD })).rejects.toThrow(/Job Hunt Pass/);
+    const pass = await makeToken(env.RAZORPAY_KEY_SECRET, { plan: 'pass', paymentId: 'pay_2' });
+    const real = globalThis.fetch; const sent = [];
+    globalThis.fetch = async (url, init) => { sent.push(JSON.parse(init.body)); return msg(Q); };
+    try {
+      const r = await (await makeQuestions(env, { token: pass, jd: JD })).json();
+      expect(r.questions).toHaveLength(8);
+      expect(r.questions[0]).not.toHaveProperty('look_for');
+      expect(sent[0]).toMatchObject({ model: 'claude-opus-5-5', fallbacks: 'default', output_config: { effort: 'medium', format: { type: 'json_schema' } } });
+      await expect(makeQuestions(env, { token: pass, jd: JD })).rejects.toThrow(/used all 1/);
+    } finally { globalThis.fetch = real; }
+  });
+
+  it('grades once, clamps scores and keeps outcome talk out', async () => {
+    const env = { ...base, PRACTICE_KV: kv() };
+    const pass = await makeToken(env.RAZORPAY_KEY_SECRET, { plan: 'pass', paymentId: 'pay_3' });
+    const real = globalThis.fetch; let calls = 0;
+    globalThis.fetch = async () => (calls++ === 0 ? msg(Q) : msg(G));
+    try {
+      const { testId } = await (await makeQuestions(env, { token: pass, jd: JD })).json();
+      expect((await gradeAnswers(env, { token: pass, testId, answers: ['only one'] })).status).toBe(400);
+      const answers = Array.from({ length: 8 }, (_, i) => (i === 7 ? '' : 'In my project I cleaned 12,000 rows with SQL.'));
+      const r = await (await gradeAnswers(env, { token: pass, testId, answers })).json();
+      expect(r.readiness).toBe(100);
+      expect(r.answers[0].score).toBe(10);
+      expect(r.answers[7].score).toBe(0);
+      expect(r.summary).not.toMatch(/selected/i);
+      const again = await (await gradeAnswers(env, { token: pass, testId, answers })).json();
+      expect(again).toEqual(r);
+      expect(calls).toBe(2);
+      const other = await makeToken(env.RAZORPAY_KEY_SECRET, { plan: 'pass', paymentId: 'pay_9' });
+      expect((await gradeAnswers(env, { token: other, testId, answers })).status).toBe(403);
+    } finally { globalThis.fetch = real; }
+  });
+
+  it('softens hiring-outcome phrases', () => {
+    expect(softenOutcome('With this you will be shortlisted.')).not.toMatch(/shortlisted/);
+    expect(softenOutcome('Your chances of selection are high')).not.toMatch(/selection/);
+  });
+
+  it('picks the newest live pass token', () => {
+    const tok = (o) => btoa(JSON.stringify(o)) + '.s';
+    const a = tok({ p: 'pass', x: 50 }), b = tok({ p: 'pass', x: 500 }), c = tok({ p: 'pro', x: 0 });
+    expect(tokenFor('pass', 100, [a, b, c])).toBe(b);
+    expect(tokenFor('pass', 1000, [a, b, c])).toBe('');
+  });
+});

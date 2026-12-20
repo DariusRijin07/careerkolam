@@ -9,6 +9,7 @@ It has a Tamil heritage look (kolam patterns, Tamil section labels) in the Style
 - **ATS-friendly PDF**: real selectable text, A4, made in the browser with jsPDF. Every template writes the text in reading order. The sidebar template only *looks* like two columns: its PDF has the main column first, then the side column.
 - **Resume health**: scored checks for contact details, summary length, hard vs soft skills, projects, action verbs, numbers, weak phrases and length, plus tips that never lower the score (prove soft skills, certificate issuer and year, language level, optional sections)
 - **Job post check**: match score with must-have vs nice-to-have skills, plus percentage, CGPA, batch-year, location and experience checks
+- **Job practice** (`/practice/`, Job Hunt Pass): 8 questions from any job post, answered on the site, then a readiness score, feedback and a stronger version of each answer, and a 7-day plan. No selected or rejected wording anywhere.
 - **Interview practice** (`/interview/`): timed 10-question tests (aptitude, reasoning, verbal, SQL and data, Python) with explanations, and a mock HR, data analyst, software or recruiter interview with answer checks and sample answers. Speak uses the browser's own speech recognition where it exists.
 - **Payments** with Razorpay for the Pro templates (₹49). They switch on by themselves once the Razorpay keys are added in Cloudflare (below). The 30-day Job Hunt Pass (₹99) is on the pricing page as coming soon.
 - **Motion**: page cross-fades, sections rising in on scroll, the hero kolam drawing itself, a tilting hero resume and a template fan. All of it turns off for visitors who set reduced motion.
@@ -84,7 +85,9 @@ src/prep.js         Interview practice page; questions in src/questions.js, logi
 src/motion.js       Scroll and hero motion (off under reduced motion)
 src/pay.js          Browser side of Razorpay checkout and unlocks
 server/pay.js       Prices, Razorpay calls, signature checks, unlock tokens
-functions/api/      Cloudflare Pages Functions: pay-status, order, verify, restore
+functions/api/      Cloudflare Pages Functions: pay-status, order, verify, restore, practice/*
+server/practice.js  Job practice: prompts, Claude calls, pass check, readiness report
+src/practice.js     Job practice page
 src/ui.js           Small shared UI helpers
 src/state.js        Empty state, sample resume, sample job, save/load
 src/resume.js       Resume model, plain-text export, health checks
@@ -100,6 +103,38 @@ public/_headers     Security headers and caching for Cloudflare Pages
 public/sitemap.xml  Page list for search engines
 tests/              Vitest tests
 ```
+
+## Switching on job practice (AI coach)
+
+Job practice (`/practice/`) writes 8 questions from a pasted job post, then scores the typed answers
+with a readiness score, feedback on each answer and a 7-day plan. It runs on Claude through the
+Anthropic API (`server/practice.js`, `functions/api/practice/`) and only works for people with a
+live Job Hunt Pass, so payments must be set up first.
+
+1. Create an API key in the Claude Console (console.anthropic.com) and add credit there. This is
+   separate from a claude.ai subscription and is billed by use.
+2. In Cloudflare, create a KV namespace (Workers & Pages, then KV) called `careerkolam-practice`.
+3. In the `careerkolam` Pages project, Settings, then Bindings: add a KV binding named
+   `PRACTICE_KV` pointing to that namespace.
+4. In Settings, then Variables and Secrets, add `ANTHROPIC_API_KEY` as an encrypted Secret, and set
+   `PAID_PLANS` to `pro,pass` so the pass goes on sale.
+5. Deploy again with the Wrangler command below.
+
+Optional settings: `ANTHROPIC_MODEL` (default `claude-opus-5-5`), `PRACTICE_EFFORT` (`low`, `medium`
+or `high`, default `medium`) and `PRACTICE_PER_PASS` (tests per pass, default 5).
+
+**Rough cost per test** (two AI calls: questions, then feedback), from Anthropic's list prices
+per million tokens. Real cost depends on how long the job post and answers are, so check your
+first week of usage in the Claude Console.
+
+| Model | Price per million tokens (in / out) | About per test | Notes |
+| --- | --- | --- | --- |
+| `claude-opus-5-5` (default) | $4 / $20 | $0.20 | Best feedback. With the ₹99 pass, keep `PRACTICE_PER_PASS` at about 5 |
+| `claude-sonnet-5-5` | $2 / $10 | $0.10 | About half the cost |
+| `claude-haiku-5-5` | $0.10 / $0.50 | under $0.01 | Lowest cost; lets you raise the limit a lot |
+
+If a request is declined for safety reasons, the API retries it on a fallback model it picks
+(`fallbacks: "default"`); a fallback is billed at that model's own rates.
 
 ## Put it online (Cloudflare Pages, like StyleForge)
 

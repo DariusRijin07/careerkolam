@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job practice: interview questions from your job description · CareerKolam</title>
+<meta name="description" content="Paste a job description and practise the interview for that exact job. Answer 8 tailored questions and get a readiness score, feedback on every answer and a 7-day plan.">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#000000">
+<link rel="canonical" href="https://careerkolam.pages.dev/practice/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://careerkolam.pages.dev/practice/">
+<meta property="og:title" content="Job practice: interview questions from your job description · CareerKolam">
+<meta property="og:description" content="Paste a job description and practise the interview for that exact job. Answer 8 tailored questions and get a readiness score, feedback on every answer and a 7-day plan.">
+<meta name="twitter:card" content="summary">
+<script type="module" src="/src/practice.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="rg" x1="0" x2="1" y1="0" y2="1"><stop offset="0" style="stop-color:var(--g1)"/><stop offset=".55" style="stop-color:var(--g2)"/><stop offset="1" style="stop-color:var(--g3)"/></linearGradient></defs></svg>
+
+<nav aria-label="Main"><div class="in">
+<a class="brand" href="/"><svg width="26" height="26" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="url(#rg)"/><g style="fill:var(--onacc)"><circle cx="10" cy="10" r="1.8"/><circle cx="17" cy="10" r="1.8"/><circle cx="24" cy="10" r="1.8"/><circle cx="10" cy="17" r="1.8"/><circle cx="17" cy="17" r="1.8"/><circle cx="24" cy="17" r="1.8"/><circle cx="10" cy="24" r="1.8"/><circle cx="17" cy="24" r="1.8"/><circle cx="24" cy="24" r="1.8"/></g><path d="M13.5 6.5c3 0 3 7 0 7s-7-3-7 0 7 3 7 7 0 7 3.5 7 3.5-7 7-7 7 0 7-3.5-7-3.5-7-7-3.5-3.5-3.5-3.5" fill="none" style="stroke:var(--onacc)" stroke-width="1.6" stroke-linecap="round" opacity=".85"/></svg>CareerKolam</a>
+<a class="l" href="/build/">Build</a><a class="l" href="/job-match/">Job match</a><a class="l" href="/interview/">Interview</a><a class="l" href="/#how">How it works</a><a class="l" href="/pricing/">Pricing</a><a class="l" href="/faq/">FAQ</a><a class="cta" href="/build/">Start free</a>
+</div></nav>
+
+<main id="main">
+<header class="band phero"><div class="wrap">
+<span class="ta" lang="ta">வேலைக்கான பயிற்சி</span>
+<h2>Practise for the exact job you want.</h2>
+<p class="sub">Paste a job post. Answer 8 questions written for that job. Get a readiness score, feedback on every answer and a 7-day plan to close the gaps.</p>
+<ol class="psteps"><li><b>1</b><span>Paste the job post</span></li><li><b>2</b><span>Answer 8 questions</span></li><li><b>3</b><span>Get your score and plan</span></li></ol>
+</div></header>
+
+<section class="band alt" id="practice"><div class="wrap">
+<div class="card prep2" id="prepCard">
+
+<div id="vGate">
+<div class="gate">
+<div class="gtext">
+<h3>Your personal interview coach, for every job you apply to</h3>
+<ul class="steps0"><li>Questions built from the job's own must-have skills, at fresher level</li><li>A readiness score and what's holding it back, in plain words</li><li>A stronger version of every answer, built on what you wrote</li><li>A 7-day plan, an hour a day</li><li><span id="capN">Several</span> job practice tests in 30 days, plus the Pro templates</li></ul>
+<div class="btns"><button class="btn acc" type="button" id="buyPass" disabled>Job Hunt Pass · Coming soon</button><a class="btn line" href="/interview/">Free practice tests</a></div>
+<p class="status" id="gateMsg" role="status"></p>
+<details class="restore" id="restoreBox" hidden><summary>Paid already on another device?</summary><label for="pid">Payment ID from your Razorpay receipt</label><div class="row" style="margin-top:6px"><input id="pid" type="text" placeholder="pay_…" autocomplete="off" spellcheck="false"><button class="btn line sm" type="button" id="restoreGo">Unlock</button></div></details>
+</div>
+<div class="gsample"><p class="ribbon">Sample report</p><div id="sampleRep" class="report"></div></div>
+</div>
+</div>
+
+<div id="vSetup" hidden>
+<label for="jd">Job description</label>
+<textarea id="jd" rows="10" placeholder="Paste the full job post: title, responsibilities and requirements"></textarea>
+<label class="check" id="resumeRow"><input type="checkbox" id="useResume" checked> <span>Tailor the questions to my saved resume <small id="resumeHint"></small></span></label>
+<div class="row"><button class="btn acc" type="button" id="start">Write my questions</button></div>
+<p class="status" id="setupMsg" role="status"></p>
+<p class="note">Your job post and answers are sent to our AI coach to write the questions and feedback. Don't paste anything private.</p>
+</div>
+
+<div id="vRun" hidden>
+<p class="kwh" id="runTitle"></p>
+<div class="qtop"><span id="rNum"></span><span id="rKind" class="kind"></span></div>
+<div class="qbar"><i id="rBar"></i></div>
+<h3 class="qq" id="rText" tabindex="-1"></h3>
+<label for="rAns" class="vh">Your answer</label>
+<textarea id="rAns" rows="8" placeholder="Answer the way you'd say it in the room. Use an example and a number where you can."></textarea>
+<p class="count" id="rCount"></p>
+<div class="rdots" id="rDots" aria-label="Questions"></div>
+<div class="row"><button class="btn line sm" type="button" id="rPrev">Back</button><button class="btn acc sm" type="button" id="rNext">Next question</button><button class="btn acc sm" type="button" id="rDone" hidden>Finish and get my score</button><button class="btn ghost" type="button" id="rQuit">Start over</button></div>
+<p class="status" id="runMsg" role="status"></p>
+</div>
+
+<div id="vWait" hidden>
+<div class="waitbox"><svg class="wkolam" id="waitKolam" aria-hidden="true"></svg><p id="waitLine" role="status"></p><p class="note">This usually takes under a minute.</p></div>
+</div>
+
+<div id="vReport" hidden>
+<div id="report" class="report"></div>
+<div class="row"><button class="btn acc sm" type="button" id="samePost">New questions, same job</button><button class="btn line sm" type="button" id="again">Practise another job</button><button class="btn line sm" type="button" id="copyPlan">Copy my plan</button></div>
+<p class="status" id="repMsg" role="status"></p>
+</div>
+
+</div>
+<p class="note">Your score shows how ready your answers are today, so you know what to practise next. It isn't a prediction from any company.</p>
+</div></section>
+
+</main>
+<div class="kband" aria-hidden="true"></div>
+
+<footer><span>CareerKolam · Free ATS resume builder for freshers in India</span><span><span class="tamil" lang="ta">கோலம்</span> is the pattern Tamil homes draw at the doorstep each morning to welcome a good day.</span><span>Your details stay in your browser.</span><nav class="flinks" aria-label="Policies"><a href="/pricing/">Pricing</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/refunds/">Refunds</a><a href="/contact/">Contact</a></nav></footer>
+</body>
+</html>

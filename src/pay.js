@@ -14,6 +14,10 @@ export function payload(token) {
 export function unlocked(plan, now = Date.now(), list = read()) {
   return list.map(payload).some((t) => t && (!t.x || t.x > now) && (t.p === plan || (plan === 'pro' && t.p === 'pass')));
 }
+/** The newest live token that covers a plan, to send to the server. */
+export function tokenFor(plan, now = Date.now(), list = read()) {
+  return [...list].reverse().find((t) => { const p = payload(t); return p && (!p.x || p.x > now) && p.p === plan; }) || '';
+}
 export function keepToken(token) { const l = read().filter((t) => t !== token); l.push(token); write(l); }
 
 async function post(url, body) {

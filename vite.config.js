@@ -13,6 +13,7 @@ export default defineConfig({
         build: page('build/index.html'),
         jobMatch: page('job-match/index.html'),
         interview: page('interview/index.html'),
+        practice: page('practice/index.html'),
         pricing: page('pricing/index.html'),
         faq: page('faq/index.html'),
         privacy: page('privacy/index.html'),
