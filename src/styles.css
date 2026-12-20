@@ -328,6 +328,95 @@ a.card.card:hover,.feat.feat:hover{transform:translateY(-4px);box-shadow:0 30px 
 .feat:hover .qz span.on{animation:pulse 1.2s ease-in-out infinite alternate}
 @keyframes pulse{to{box-shadow:0 0 0 5px color-mix(in srgb,var(--ac) 18%,transparent)}}
 
+/* refined type */
+h1,h2,h3{text-wrap:balance}
+p,li{text-wrap:pretty}
+.band{padding:clamp(64px,9vw,128px) 20px}
+h2{font-size:clamp(34px,5vw,60px)}
+
+/* hero headline: words rise in one by one */
+h1.split .hw{display:inline-block;animation:hw .9s cubic-bezier(.2,.8,.2,1) calc(var(--i) * 55ms + .1s) both}
+@keyframes hw{from{opacity:0;transform:translateY(.45em);filter:blur(6px)}}
+.hero h1.split{animation:none}
+
+/* scroll story: a pinned stage that changes as you scroll */
+.story{position:relative;height:auto}
+.story .stage{padding:clamp(64px,9vw,120px) 20px}
+.sgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:center}
+@media(max-width:820px){.sgrid{grid-template-columns:minmax(0,1fr)}}
+.ssteps{list-style:none;padding:0;margin:26px 0 0;display:grid;gap:8px}
+.ssteps li{padding:14px 18px;border-radius:20px;transition:background .5s,opacity .5s,transform .6s cubic-bezier(.2,.8,.2,1)}
+.ssteps b{display:block;font-size:20px;letter-spacing:-.02em}.ssteps p{margin:4px 0 0;color:var(--mu);font-size:16px}
+.sviz{position:relative;aspect-ratio:1;max-width:520px;width:100%;justify-self:center}
+.sviz>*{position:absolute;transition:opacity .7s cubic-bezier(.2,.8,.2,1),transform .9s cubic-bezier(.2,.8,.2,1)}
+.notes{inset:6% 8%;display:flex;flex-wrap:wrap;gap:10px;align-content:center;justify-content:center}
+.notes span{font:500 15px/1 "Inter Variable",system-ui;background:var(--s1);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;box-shadow:0 14px 30px -18px rgba(0,0,0,.4)}
+.notes span:nth-child(odd){transform:rotate(-4deg)}.notes span:nth-child(even){transform:rotate(3deg) translateY(8px)}
+.sdoc{inset:6% 16%;background:#fff;color:#111;border-radius:14px;padding:9% 8%;box-shadow:0 40px 90px -34px rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.06);font-size:11px}
+.sdoc b{display:block;font-size:20px;letter-spacing:-.02em}.sdoc small{display:block;color:#666;margin:2px 0 10px}
+.sdoc h5{margin:12px 0 5px;font-size:9.5px;letter-spacing:.04em;border-bottom:1px solid #ddd;padding-bottom:3px}
+.sdoc i{display:block;height:6px;border-radius:3px;background:#e7e7ec;margin:5px 0;width:var(--w)}
+.smatch{right:0;top:8%;width:56%;background:var(--s1);border:1px solid var(--bd);border-radius:24px;padding:18px;box-shadow:0 30px 70px -30px rgba(0,0,0,.5);display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.smatch .ring{width:76px;height:76px}.smatch .ring .v{stroke-dasharray:0 100;transition:stroke-dasharray 1.2s cubic-bezier(.2,.8,.2,1)}
+.sprep{left:0;bottom:6%;width:62%;background:var(--s1);border:1px solid var(--bd);border-radius:24px;padding:18px;box-shadow:0 30px 70px -30px rgba(0,0,0,.5)}
+.sprep small{color:var(--ac);font-weight:650}.sprep p{margin:6px 0 10px;font-weight:600;font-size:15px}.sprep b{font-size:14px}
+.sbars i{display:block;height:6px;border-radius:9px;background:var(--grad);margin:6px 0;width:0;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+/* without motion, or before JS: show the finished picture */
+.notes{opacity:0}.smatch .ring .v{stroke-dasharray:82 100}.sbars i{width:var(--w)}
+html.motion .story{height:340vh}
+html.motion .story .stage{position:sticky;top:0;height:100vh;display:flex;align-items:center;padding-top:60px;padding-bottom:20px}
+html.motion .story .stage>.wrap{width:100%}
+html.motion .ssteps li{opacity:.35}
+html.motion .story[data-step="0"] li[data-n="0"],html.motion .story[data-step="1"] li[data-n="1"],html.motion .story[data-step="2"] li[data-n="2"],html.motion .story[data-step="3"] li[data-n="3"]{opacity:1;background:var(--s2);transform:translateX(6px)}
+html.motion .notes{opacity:1}
+html.motion .story:not([data-step="0"]) .notes{opacity:0;transform:scale(.8)}
+html.motion .sdoc{opacity:0;transform:translateY(40px) scale(.92) rotate(-2deg)}
+html.motion .story:not([data-step="0"]) .sdoc{opacity:1;transform:none}
+html.motion .story[data-step="1"] .sdoc{transform:scale(1.04)}
+html.motion .sdoc i{width:0;transition:width .9s cubic-bezier(.2,.8,.2,1)}
+html.motion .story:not([data-step="0"]) .sdoc i{width:var(--w)}
+html.motion .smatch{opacity:0;transform:translateX(30px) scale(.95)}
+html.motion .story[data-step="2"] .smatch,html.motion .story[data-step="3"] .smatch{opacity:1;transform:none}
+html.motion .smatch .ring .v{stroke-dasharray:0 100}
+html.motion .story[data-step="2"] .smatch .ring .v,html.motion .story[data-step="3"] .smatch .ring .v{stroke-dasharray:82 100}
+html.motion .sprep{opacity:0;transform:translateY(30px) scale(.95)}
+html.motion .story[data-step="3"] .sprep{opacity:1;transform:none}
+html.motion .sbars i{width:0}
+html.motion .story[data-step="3"] .sbars i{width:var(--w)}
+html.motion .story[data-step="2"] .sdoc,html.motion .story[data-step="3"] .sdoc{transform:translateX(-8%) scale(.9);opacity:.9}
+@media(max-width:820px){html.motion .story{height:300vh}html.motion .story .stage{padding-top:70px}.sviz{max-width:380px}html.motion .ssteps li:not([data-n]){display:none}.ssteps p{font-size:14.5px}.ssteps li{padding:10px 14px}.ssteps b{font-size:17px}.story h2{font-size:30px}}
+@media(max-width:820px){html.motion .story .sgrid{grid-template-rows:auto auto;gap:14px}html.motion .ssteps{margin-top:12px}html.motion .story .ssteps li{display:none}html.motion .story[data-step="0"] li[data-n="0"],html.motion .story[data-step="1"] li[data-n="1"],html.motion .story[data-step="2"] li[data-n="2"],html.motion .story[data-step="3"] li[data-n="3"]{display:block;transform:none}.sviz{max-width:min(360px,72vw)}}
+
+/* statement: words light up as you scroll */
+.statement{padding:clamp(70px,12vw,160px) 20px}
+.statement .words{font-size:clamp(30px,4.6vw,58px);font-weight:700;letter-spacing:-.035em;line-height:1.12;margin:0;max-width:22ch}
+html.motion .statement .w{color:color-mix(in srgb,var(--tx) 18%,transparent);transition:color .45s}
+html.motion .statement .w.on{color:var(--tx)}
+
+/* stats */
+.stats{padding:0 20px clamp(64px,9vw,120px)}
+.sgrid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+@media(max-width:760px){.sgrid4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sgrid4>div{border-top:1px solid var(--bd);padding:18px 0 0}
+.sgrid4 b{display:block;font-size:clamp(44px,6vw,76px);font-weight:720;letter-spacing:-.05em;line-height:1;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;font-variant-numeric:tabular-nums}
+.sgrid4 span{color:var(--mu);font-size:15.5px}
+.sgrid4 b .num{background:none;-webkit-text-fill-color:inherit}
+
+/* practice hero card */
+.phero .wrap{position:relative}
+.pheroviz{float:right;margin:4px 0 10px 28px}
+@media(max-width:820px){.pheroviz{float:none;margin:0 0 20px}}
+.pcard{display:flex;gap:16px;align-items:center;background:var(--s1);border:1px solid var(--bd);border-radius:26px;padding:18px 22px;box-shadow:0 30px 70px -32px rgba(0,0,0,.5);animation:rise 1s cubic-bezier(.2,.8,.2,1) .2s both, bob 6s ease-in-out 1.2s infinite alternate}
+.pcard .ring{width:84px;height:84px}.pcard .ring .v{stroke-dasharray:64 100;animation:fillring 1.6s cubic-bezier(.2,.8,.2,1) .5s backwards}
+@keyframes fillring{from{stroke-dasharray:0 100}}
+.pcard b{display:block;font-size:18px}.pcard span{display:block;color:var(--mu);font-size:13.5px;margin:0 0 6px}
+.pcard i{display:block;height:6px;border-radius:9px;background:var(--grad);margin:5px 0;width:var(--w);min-width:120px;animation:grow 1.2s cubic-bezier(.2,.8,.2,1) .7s backwards}
+@keyframes grow{from{width:0}}
+
+/* glide: buttons and cards respond with a soft spring */
+.btn{transition:transform .35s cubic-bezier(.34,1.56,.64,1),opacity .2s,box-shadow .35s}
+.btn.acc:hover{box-shadow:0 14px 34px -14px var(--glow)}
+
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
 @media print{
   body *{visibility:hidden}

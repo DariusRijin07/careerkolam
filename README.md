@@ -12,7 +12,7 @@ It has a Tamil heritage look (kolam patterns, Tamil section labels) in the Style
 - **Job practice** (`/practice/`, Job Hunt Pass): 8 questions from any job post, answered on the site, then a readiness score, feedback and a stronger version of each answer, and a 7-day plan. No selected or rejected wording anywhere.
 - **Interview practice** (`/interview/`): timed 10-question tests (aptitude, reasoning, verbal, SQL and data, Python) with explanations, and a mock HR, data analyst, software or recruiter interview with answer checks and sample answers. Speak uses the browser's own speech recognition where it exists.
 - **Payments** with Razorpay for the Pro templates (₹49). They switch on by themselves once the Razorpay keys are added in Cloudflare (below). The 30-day Job Hunt Pass (₹99) is on the pricing page as coming soon.
-- **Motion**: page cross-fades, sections rising in on scroll, the hero kolam drawing itself, a tilting hero resume and a template fan. All of it turns off for visitors who set reduced motion.
+- **Motion**: page cross-fades, the headline rising in word by word, a pinned scroll story (notes become a resume, then a job match, then interview practice), a statement that lights up word by word as you scroll, count-up numbers, sections gliding in, the hero kolam drawing itself and drifting, a tilting hero resume and a template fan. Only transforms and opacity move, scroll work runs once per frame and only while a scene is on screen, and all of it turns off for visitors who set reduced motion.
 
 There's no account. The resume stays in the visitor's browser (`localStorage`). The only server code is
 the payment functions in `functions/api/`. Fonts and libraries are bundled; Razorpay's checkout script
