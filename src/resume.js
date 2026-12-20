@@ -33,6 +33,7 @@ export function model(S) {
     name: p.name.trim(),
     role: p.role.trim(),
     contact: [p.email, p.phone, p.city, p.link, p.web].map((s) => (s || '').trim()).filter(Boolean),
+    photo: typeof S.photo === 'string' && S.photo.startsWith('data:image/') ? S.photo : '',
     secs,
   };
 }

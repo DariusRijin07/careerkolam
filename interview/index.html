@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interview practice for freshers: aptitude tests and mock interviews · CareerKolam</title>
+<meta name="description" content="Free aptitude, reasoning, verbal, SQL and Python practice tests with explanations, plus a mock HR and technical interview with sample answers for freshers in India.">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#000000">
+<link rel="canonical" href="https://careerkolam.pages.dev/interview/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://careerkolam.pages.dev/interview/">
+<meta property="og:title" content="Interview practice for freshers: aptitude tests and mock interviews · CareerKolam">
+<meta property="og:description" content="Free aptitude, reasoning, verbal, SQL and Python practice tests with explanations, plus a mock HR and technical interview with sample answers for freshers in India.">
+<meta name="twitter:card" content="summary">
+<script type="module" src="/src/prep.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="rg" x1="0" x2="1" y1="0" y2="1"><stop offset="0" style="stop-color:var(--g1)"/><stop offset=".55" style="stop-color:var(--g2)"/><stop offset="1" style="stop-color:var(--g3)"/></linearGradient></defs></svg>
+
+<nav aria-label="Main"><div class="in">
+<a class="brand" href="/"><svg width="26" height="26" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="url(#rg)"/><g style="fill:var(--onacc)"><circle cx="10" cy="10" r="1.8"/><circle cx="17" cy="10" r="1.8"/><circle cx="24" cy="10" r="1.8"/><circle cx="10" cy="17" r="1.8"/><circle cx="17" cy="17" r="1.8"/><circle cx="24" cy="17" r="1.8"/><circle cx="10" cy="24" r="1.8"/><circle cx="17" cy="24" r="1.8"/><circle cx="24" cy="24" r="1.8"/></g><path d="M13.5 6.5c3 0 3 7 0 7s-7-3-7 0 7 3 7 7 0 7 3.5 7 3.5-7 7-7 7 0 7-3.5-7-3.5-7-7-3.5-3.5-3.5-3.5" fill="none" style="stroke:var(--onacc)" stroke-width="1.6" stroke-linecap="round" opacity=".85"/></svg>CareerKolam</a>
+<a class="l" href="/build/">Build</a><a class="l" href="/job-match/">Job match</a><a class="l" href="/interview/" aria-current="page">Interview</a><a class="l" href="/#how">How it works</a><a class="l" href="/pricing/">Pricing</a><a class="l" href="/faq/">FAQ</a><a class="cta" href="/build/">Start free</a>
+</div></nav>
+
+<main id="main">
+<section class="band alt" id="prep"><div class="wrap">
+<span class="ta" lang="ta">நேர்காணல்</span><h2>Practice for your interview.</h2>
+<p class="sub">Timed tests on the topics fresher hiring tests usually cover, with an explanation for every answer. Then a mock interview: answer out loud or by typing, and compare with a strong sample answer.</p>
+<div class="seg" role="tablist" aria-label="Practice type"><button type="button" role="tab" id="tabTest" aria-selected="true" aria-controls="paneTest">Practice test</button><button type="button" role="tab" id="tabMock" aria-selected="false" aria-controls="paneMock" tabindex="-1">Mock interview</button></div>
+
+<div class="card prep" id="paneTest" role="tabpanel" aria-labelledby="tabTest">
+<div id="testSetup">
+<p class="kwh">Choose a topic</p><div class="chips" id="topicChips" role="radiogroup" aria-label="Topic"></div>
+<p class="kwh">Your best scores</p><p class="note" id="bestNote">No tests yet. Each one takes about 10 minutes.</p>
+<div class="row"><button class="btn acc" type="button" id="startTest">Start 10-question test</button></div>
+</div>
+<div id="testRun" hidden>
+<div class="qtop"><span id="qNum"></span><span class="qtime" id="qTime" aria-live="off"></span></div>
+<div class="qbar"><i id="qBar"></i></div>
+<h3 class="qq" id="qText" tabindex="-1"></h3>
+<div class="opts" id="qOpts" role="radiogroup" aria-labelledby="qText"></div>
+<div class="row"><button class="btn line sm" type="button" id="qPrev">Back</button><button class="btn acc sm" type="button" id="qNext">Next</button><button class="btn ghost" type="button" id="qQuit">Stop test</button></div>
+</div>
+<div id="testDone" hidden aria-live="polite"></div>
+</div>
+
+<div class="card prep" id="paneMock" role="tabpanel" aria-labelledby="tabMock" hidden>
+<p class="kwh">Choose a round</p><div class="chips" id="roundChips" role="radiogroup" aria-label="Round"></div>
+<div class="qtop"><span id="mNum"></span></div>
+<div class="qbar"><i id="mBar"></i></div>
+<h3 class="qq" id="mText" tabindex="-1"></h3>
+<label for="mAns">Your answer. Say it out loud first, then type or speak it here.</label>
+<textarea id="mAns" rows="6" placeholder="Type your answer, or press Speak"></textarea>
+<div class="row"><button class="btn acc sm" type="button" id="mCheck">Check my answer</button><button class="btn line sm" type="button" id="mSpeak" hidden>Speak</button><button class="btn ghost" type="button" id="mNext">Next question</button></div>
+<p class="status" id="mMsg" role="status"></p>
+<div id="mOut" aria-live="polite"></div>
+</div>
+
+<p class="note">Coming with the Job Hunt Pass: question packs for TCS NQT, Infosys, Zoho and Accenture test patterns, and an AI interviewer that asks follow-up questions. Every question here was written for CareerKolam.</p>
+</div></section>
+
+</main>
+<div class="kband" aria-hidden="true"></div>
+
+<footer><span>CareerKolam · Free ATS resume builder for freshers in India</span><span><span class="tamil" lang="ta">கோலம்</span> is the pattern Tamil homes draw at the doorstep each morning to welcome a good day.</span><span>Your details stay in your browser.</span><nav class="flinks" aria-label="Policies"><a href="/pricing/">Pricing</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/refunds/">Refunds</a><a href="/contact/">Contact</a></nav></footer>
+</body>
+</html>

@@ -1,9 +1,10 @@
 /**
- * Payments are OFF. While this is false the Kolam Pro template can be previewed
- * but not downloaded, and every "Pay" button stays disabled.
- * Do not switch this on until a payment provider (for example Razorpay) is set up,
- * verified on the server side, and the pricing page and terms are reviewed.
+ * Payments switch on by themselves once the site owner adds RAZORPAY_KEY_ID and
+ * RAZORPAY_KEY_SECRET in Cloudflare (see README). The prices that are charged live on the
+ * server in server/pay.js; these numbers are only for the buttons.
  */
-export const PAYMENTS_ENABLED = false;
 export const PRO_PRICE_INR = 49;
+/** Job Hunt Pass: 30 days, no auto-renewal. Preview only while payments are off. */
+export const PASS_PRICE_INR = 99;
+export const PASS_DAYS = 30;
 export const STORAGE_KEY = 'careerkolam.v1';

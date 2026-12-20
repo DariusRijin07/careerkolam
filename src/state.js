@@ -11,6 +11,7 @@ export const BLANK = {
   exp: [{ t: '', org: '', dur: '', b: '' }],
   cert: '', ach: '', lang: '', course: '', int: '', jd: '',
   tpl: 'classic',
+  photo: '',
   sample: false,
 };
 
@@ -58,6 +59,7 @@ export function normalize(s) {
   for (const k of ['edu', 'proj', 'exp']) if (!Array.isArray(S[k])) S[k] = clone(BLANK[k]);
   for (const k of ['sum', 'skills', 'cert', 'ach', 'lang', 'course', 'int', 'jd']) if (typeof S[k] !== 'string') S[k] = '';
   if (!TEMPLATE_IDS.includes(S.tpl)) S.tpl = 'classic';
+  if (typeof S.photo !== 'string' || !S.photo.startsWith('data:image/')) S.photo = '';
   return S;
 }
 

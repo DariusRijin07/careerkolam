@@ -5,14 +5,34 @@ It has a Tamil heritage look (kolam patterns, Tamil section labels) in the Style
 
 - **Resume builder** with CGPA / percentage, projects, internships, certifications, coursework and a live preview
 - **Paste to fill**: paste an old resume or LinkedIn About and the form fills itself
-- **5 templates**: Classic, Modern sidebar, Compact fresher and Minimal (free), plus Kolam Pro. Pick one from live thumbnails of your own resume; the choice is saved.
+- **9 templates**: Classic, Modern sidebar, Compact fresher, Minimal, Navy column and Timeline (free), plus Kolam Pro, Header band and Editorial (Pro, ₹49 once). Pick one from live thumbnails of your own resume; the choice is saved. Navy column and Header band can show an optional photo, kept in the browser.
 - **ATS-friendly PDF**: real selectable text, A4, made in the browser with jsPDF. Every template writes the text in reading order. The sidebar template only *looks* like two columns: its PDF has the main column first, then the side column.
 - **Resume health**: scored checks for contact details, summary length, hard vs soft skills, projects, action verbs, numbers, weak phrases and length, plus tips that never lower the score (prove soft skills, certificate issuer and year, language level, optional sections)
 - **Job post check**: match score with must-have vs nice-to-have skills, plus percentage, CGPA, batch-year, location and experience checks
-- **Kolam Pro template (₹49)**: shown as a preview. **Payments are switched off.**
+- **Interview practice** (`/interview/`): timed 10-question tests (aptitude, reasoning, verbal, SQL and data, Python) with explanations, and a mock HR, data analyst, software or recruiter interview with answer checks and sample answers. Speak uses the browser's own speech recognition where it exists.
+- **Payments** with Razorpay for the Pro templates (₹49). They switch on by themselves once the Razorpay keys are added in Cloudflare (below). The 30-day Job Hunt Pass (₹99) is on the pricing page as coming soon.
+- **Motion**: page cross-fades, sections rising in on scroll, the hero kolam drawing itself, a tilting hero resume and a template fan. All of it turns off for visitors who set reduced motion.
 
-There's no backend and no account. Everything stays in the visitor's browser (`localStorage`).
-Fonts and libraries are bundled, so the site makes no third-party requests.
+There's no account. The resume stays in the visitor's browser (`localStorage`). The only server code is
+the payment functions in `functions/api/`. Fonts and libraries are bundled; Razorpay's checkout script
+loads only when someone presses Pay.
+
+## Switching on payments (Razorpay)
+
+1. Sign up at razorpay.com and finish their checks (KYC): you need your PAN and a bank account. Give
+   https://careerkolam.pages.dev as the website. Its policy pages are `/terms/`, `/privacy/`, `/refunds/` and `/contact/`.
+2. Start in test mode. In Razorpay's dashboard, find API Keys and generate a test key. You get a Key ID
+   (`rzp_test_...`) and a Key Secret. Keep the secret private: never paste it into chat, email or code.
+3. In the Cloudflare dashboard, open Workers & Pages, then the `careerkolam` project, then Settings, then
+   Variables and Secrets. For Production add:
+   - `RAZORPAY_KEY_ID`: the Key ID
+   - `RAZORPAY_KEY_SECRET`: the Key Secret, as an encrypted Secret
+4. Deploy again (commands below). The Pay button on the Pro window turns on by itself. Pay with
+   Razorpay's test UPI or test card to check that the template unlocks.
+5. When Razorpay approves live payments, swap both values for the live key (`rzp_live_...`) and deploy again.
+
+Keep automatic capture switched on in Razorpay, which is its default: the site only unlocks orders
+Razorpay reports as paid. To sell the Job Hunt Pass later, add `PAID_PLANS` = `pro,pass` once its features exist.
 
 ## Run it locally
 
@@ -42,7 +62,9 @@ Then open http://localhost:5173.
 | `/` | `index.html` | Home: what CareerKolam does, how to pass ATS |
 | `/build/` | `build/index.html` | Resume builder, live preview, resume health, PDF |
 | `/job-match/` | `job-match/index.html` | Check the saved resume against a job post |
-| `/pricing/` | `pricing/index.html` | Free plan and the paid previews |
+| `/interview/` | `interview/index.html` | Practice tests and mock interview |
+| `/pricing/` | `pricing/index.html` | Free plan, Pro templates, Job Hunt Pass |
+| `/privacy/`, `/terms/`, `/refunds/`, `/contact/` | `*/index.html` | Policy pages Razorpay asks for |
 | `/faq/` | `faq/index.html` | Questions freshers ask |
 | (any other) | `404.html` | Page not found |
 
@@ -57,7 +79,12 @@ src/common.js       Fonts and styles for every page
 src/home.js         Home page: hero kolam drawing
 src/build.js        Builder page: form, live preview, health card, PDF, Pro dialog
 src/jobmatch.js     Job match page
-src/page.js         Pages without tools (pricing, FAQ, 404)
+src/page.js         Pages without tools (pricing, FAQ, policies, 404)
+src/prep.js         Interview practice page; questions in src/questions.js, logic in src/interview.js
+src/motion.js       Scroll and hero motion (off under reduced motion)
+src/pay.js          Browser side of Razorpay checkout and unlocks
+server/pay.js       Prices, Razorpay calls, signature checks, unlock tokens
+functions/api/      Cloudflare Pages Functions: pay-status, order, verify, restore
 src/ui.js           Small shared UI helpers
 src/state.js        Empty state, sample resume, sample job, save/load
 src/resume.js       Resume model, plain-text export, health checks
@@ -85,20 +112,5 @@ It's live at https://careerkolam.pages.dev (Cloudflare Pages project `careerkola
 npx wrangler pages deploy dist --project-name careerkolam --branch main
 ```
 
-Or drag the `dist` folder onto the project's page in the Cloudflare dashboard (Deployments, then Create deployment).
-
-## Turning on payments later
-
-`src/config.js` has `PAYMENTS_ENABLED = false`. While it's false, Kolam Pro can be previewed but not
-downloaded, and every Pay button is disabled. Before switching it on you need:
-
-1. A payment provider account (for example Razorpay, which supports UPI) with KYC done.
-2. A small server-side function (for example a Cloudflare Pages Function) that creates orders and **verifies the
-   payment signature**. Never unlock Pro from browser-only code: it's trivial to bypass.
-3. A refund policy, terms and a privacy page, which Indian payment providers ask for.
-4. An update to the Content-Security-Policy in `public/_headers` to allow the provider's checkout script.
-
-## Privacy
-
-Resume details never leave the device. There's no analytics. If you add analytics later, update the FAQ answer
-"Is my data stored on your servers?" to match.
+Run the command from the project folder, so Wrangler also uploads the payment functions in `functions/`.
+Dragging the `dist` folder onto the Cloudflare dashboard uploads the pages only, and payments would stop working.

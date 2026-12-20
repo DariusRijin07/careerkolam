@@ -6,7 +6,7 @@ import { parse } from '../src/parse.js';
 import { genSum } from '../src/summary.js';
 import { makePdf, clean, fileName } from '../src/pdf.js';
 import { clone } from '../src/utils.js';
-import { TEMPLATES, TEMPLATE_IDS, arrange, isPaid } from '../src/templates.js';
+import { TEMPLATES, TEMPLATE_IDS, arrange, isPaid, showsPhoto } from '../src/templates.js';
 
 const withJd = (jd, base = SAMPLE) => ({ ...clone(base), jd });
 
@@ -211,10 +211,16 @@ describe('storage', () => {
 });
 
 describe('templates', () => {
-  it('lists four free templates and Kolam Pro as the paid one', () => {
-    expect(TEMPLATE_IDS).toEqual(['classic', 'sidebar', 'compact', 'minimal', 'pro']);
-    expect(TEMPLATES.filter((t) => !isPaid(t.id)).length).toBe(4);
-    expect(isPaid('pro')).toBe(true);
+  it('lists six free templates and three paid Pro ones', () => {
+    expect(TEMPLATE_IDS).toEqual(['classic', 'sidebar', 'compact', 'minimal', 'navy', 'timeline', 'pro', 'band', 'editorial']);
+    expect(TEMPLATES.filter((t) => !isPaid(t.id)).map((t) => t.id)).toEqual(['classic', 'sidebar', 'compact', 'minimal', 'navy', 'timeline']);
+    expect(['pro', 'band', 'editorial'].every(isPaid)).toBe(true);
+    expect(TEMPLATES.filter((t) => showsPhoto(t.id)).map((t) => t.id)).toEqual(['navy', 'band']);
+  });
+
+  it('puts the same sections in the dark side column of Navy column', () => {
+    const m = model(clone(SAMPLE));
+    expect(arrange(m, 'navy')).toEqual(arrange(m, 'sidebar'));
   });
 
   it('remembers a chosen template and resets an unknown one', () => {
@@ -236,9 +242,9 @@ describe('templates', () => {
     expect(main[3].items[0].text).toMatch(/^Languages: Python, SQL {2}\| {2}Tools:/);
   });
 
-  it('keeps the section order of the model for Classic, Minimal and Pro', () => {
+  it('keeps the section order of the model for the one-column templates', () => {
     const m = model(clone(SAMPLE));
-    for (const id of ['classic', 'minimal', 'pro']) expect(arrange(m, id).main).toBe(m.secs);
+    for (const id of ['classic', 'minimal', 'pro', 'timeline', 'band', 'editorial']) expect(arrange(m, id).main).toBe(m.secs);
   });
 });
 
@@ -257,9 +263,11 @@ describe('pdf', () => {
     const pos = (raw, t) => raw.indexOf(`(${t})`);
     for (const id of TEMPLATE_IDS) {
       const raw = makePdf(m, { template: id }).output();
-      const H = (t) => (id === 'minimal' ? t : t.toUpperCase());
-      expect(pos(raw, 'Priya Raman'), id).toBeGreaterThan(0);
-      expect(pos(raw, 'Priya Raman'), id).toBeLessThan(pos(raw, H('Summary')));
+      const H = (t) => (id === 'minimal' || id === 'editorial' ? t : t.toUpperCase());
+      // Editorial writes the surname as its own piece of text, in italics
+      const nm = id === 'editorial' ? 'Raman' : 'Priya Raman';
+      expect(pos(raw, nm), id).toBeGreaterThan(0);
+      expect(pos(raw, nm), id).toBeLessThan(pos(raw, H('Summary')));
       expect(pos(raw, H('Summary')), id).toBeLessThan(pos(raw, H('Education')));
       expect(pos(raw, H('Education')), id).toBeLessThan(pos(raw, H('Projects')));
     }
@@ -283,7 +291,149 @@ describe('pdf', () => {
     }
   });
 
+  it('draws the optional photo only in templates that show it, and keeps text first', () => {
+    const S = { ...clone(SAMPLE), photo: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAoACgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwC5RRRXjH0oUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFAH/2Q==' };
+    const m = model(S);
+    expect(m.photo).toMatch(/^data:image\/jpeg/);
+    for (const id of ['navy', 'band']) {
+      const raw = makePdf(m, { template: id }).output();
+      expect(raw, id).toContain('/Subtype /Image');
+      expect(raw.indexOf('(Priya Raman)'), id).toBeGreaterThan(0);
+    }
+    expect(makePdf(m, { template: 'classic' }).output()).not.toContain('/Subtype /Image');
+    // A broken photo is skipped, not fatal
+    expect(() => makePdf(model({ ...S, photo: 'data:image/jpeg;base64,AAAA' }), { template: 'navy' })).not.toThrow();
+  });
+
+  it('drops a photo that is not an image', () => {
+    expect(normalize({ ...clone(SAMPLE), photo: 'javascript:alert(1)' }).photo).toBe('');
+    expect(model({ ...clone(SAMPLE), photo: 'https://x.test/a.jpg' }).photo).toBe('');
+  });
+
   it('maps characters Helvetica cannot draw', () => {
     expect(clean('₹49 – “ok” தமிழ்')).toBe('Rs. 49 - "ok" ');
+  });
+});
+
+import { TOPICS, ROUNDS } from '../src/questions.js';
+import { makeTest, grade, answerChecks, shuffle } from '../src/interview.js';
+
+describe('interview practice', () => {
+  const seeded = (seed = 7) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+  it('has well-formed questions: four different options and an explanation', () => {
+    for (const t of TOPICS) {
+      expect(t.qs.length, t.id).toBeGreaterThanOrEqual(10);
+      for (const q of t.qs) {
+        expect(q.o, q.q).toHaveLength(4);
+        expect(new Set(q.o).size, q.q).toBe(4);
+        expect(q.why.length, q.q).toBeGreaterThan(10);
+      }
+    }
+    for (const r of ROUNDS) for (const q of r.qs) { expect(q.tips.length).toBeGreaterThanOrEqual(3); expect(q.sample.split(/\s+/).length).toBeGreaterThan(20); }
+  });
+
+  it('shuffles options but keeps track of the right answer', () => {
+    const test = makeTest('quant', 10, seeded());
+    expect(test).toHaveLength(10);
+    for (const q of test) {
+      const src = TOPICS[0].qs.find((x) => x.q === q.q);
+      expect(q.o[q.a]).toBe(src.o[0]);
+    }
+    expect(test.some((q) => q.a !== 0)).toBe(true);
+  });
+
+  it('makes a mixed test from several topics and grades it', () => {
+    const test = makeTest('mix', 10, seeded(3));
+    expect(new Set(test.map((q) => q.topic)).size).toBeGreaterThan(1);
+    const g = grade(test, test.map((q, i) => (i < 7 ? q.a : null)));
+    expect(g).toMatchObject({ right: 7, total: 10, pct: 70 });
+    expect(g.rows[9].pick).toBe(null);
+  });
+
+  it('gives quick checks on an answer', () => {
+    const short = answerChecks('Basically I am actually good.');
+    expect(short.find((c) => /Say a bit more/.test(c.text)).ok).toBe(false);
+    expect(short.some((c) => /filler/i.test(c.text) && !c.ok)).toBe(true);
+    const good = answerChecks(ROUNDS[0].qs[0].sample);
+    expect(good.every((c) => c.ok)).toBe(true);
+  });
+
+  it('shuffle keeps every item', () => {
+    expect(shuffle([1, 2, 3, 4, 5], seeded()).sort()).toEqual([1, 2, 3, 4, 5]);
+  });
+});
+
+import { PLANS, checkSignature, makeToken, readToken, createOrder, verifyPayment, restorePayment, enabled, onSale } from '../server/pay.js';
+import { unlocked, payload } from '../src/pay.js';
+import { createHmac } from 'node:crypto';
+
+describe('payments (server)', () => {
+  const env = { RAZORPAY_KEY_ID: 'rzp_test_abc', RAZORPAY_KEY_SECRET: 'shh-secret' };
+  const sig = (o, p) => createHmac('sha256', env.RAZORPAY_KEY_SECRET).update(`${o}|${p}`).digest('hex');
+
+  it('keeps prices on the server and only sells Pro by default', () => {
+    expect(PLANS.pro.amount).toBe(4900);
+    expect(PLANS.pass).toMatchObject({ amount: 9900, days: 30 });
+    expect(enabled({})).toBe(false);
+    expect(onSale(env)).toEqual(['pro']);
+    expect(onSale({ ...env, PAID_PLANS: 'pro, pass, junk' })).toEqual(['pro', 'pass']);
+  });
+
+  it('checks the Razorpay signature', async () => {
+    expect(await checkSignature(env.RAZORPAY_KEY_SECRET, 'order_1', 'pay_1', sig('order_1', 'pay_1'))).toBe(true);
+    expect(await checkSignature(env.RAZORPAY_KEY_SECRET, 'order_1', 'pay_2', sig('order_1', 'pay_1'))).toBe(false);
+    expect(await checkSignature(env.RAZORPAY_KEY_SECRET, 'order_1', 'pay_1', '')).toBe(false);
+  });
+
+  it('signs unlock tokens that cannot be forged and that expire for the pass', async () => {
+    const t = await makeToken(env.RAZORPAY_KEY_SECRET, { plan: 'pro', paymentId: 'pay_1' });
+    expect(await readToken(env.RAZORPAY_KEY_SECRET, t)).toMatchObject({ p: 'pro', x: 0 });
+    expect(await readToken('other', t)).toBe(null);
+    const forged = btoa(JSON.stringify({ p: 'pass', i: 'x', x: 0 })).replace(/=+$/, '') + '.' + t.split('.')[1];
+    expect(await readToken(env.RAZORPAY_KEY_SECRET, forged)).toBe(null);
+    const pass = await makeToken(env.RAZORPAY_KEY_SECRET, { plan: 'pass', paymentId: 'pay_2', paidAt: 0 });
+    expect(await readToken(env.RAZORPAY_KEY_SECRET, pass, 31 * 86400000)).toBe(null);
+  });
+
+  it('refuses orders when keys are missing or the plan is not on sale', async () => {
+    expect((await createOrder({}, 'pro')).status).toBe(503);
+    expect((await createOrder(env, 'pass')).status).toBe(400);
+  });
+
+  it('creates an order at the server price and verifies a paid order', async () => {
+    const calls = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = async (url, init = {}) => {
+      calls.push([url, init.method || 'GET', init.body]);
+      if (url.endsWith('/orders') && init.method === 'POST') return new Response(JSON.stringify({ id: 'order_9', amount: 4900, currency: 'INR' }));
+      if (url.endsWith('/orders/order_9')) return new Response(JSON.stringify({ id: 'order_9', status: 'paid', amount_paid: 4900, notes: { plan: 'pro' } }));
+      if (url.endsWith('/payments/pay_abcdef1')) return new Response(JSON.stringify({ id: 'pay_abcdef1', status: 'captured', order_id: 'order_9', created_at: 1 }));
+      return new Response('{}', { status: 404 });
+    };
+    try {
+      const o = await (await createOrder(env, 'pro')).json();
+      expect(o).toMatchObject({ orderId: 'order_9', amount: 4900, keyId: 'rzp_test_abc' });
+      expect(JSON.parse(calls[0][2])).toMatchObject({ amount: 4900, currency: 'INR', notes: { plan: 'pro' } });
+      const bad = await verifyPayment(env, { razorpay_order_id: 'order_9', razorpay_payment_id: 'pay_abcdef1', razorpay_signature: 'nope' });
+      expect(bad.status).toBe(400);
+      const ok = await (await verifyPayment(env, { razorpay_order_id: 'order_9', razorpay_payment_id: 'pay_abcdef1', razorpay_signature: sig('order_9', 'pay_abcdef1') })).json();
+      expect(ok.plan).toBe('pro');
+      expect(payload(ok.token)).toMatchObject({ p: 'pro', i: 'pay_abcdef1' });
+      const back = await (await restorePayment(env, { paymentId: 'pay_abcdef1' })).json();
+      expect(back.plan).toBe('pro');
+      expect((await restorePayment(env, { paymentId: 'order_9' })).status).toBe(400);
+    } finally { globalThis.fetch = real; }
+  });
+});
+
+describe('payments (browser)', () => {
+  it('unlocks Pro with a Pro token or a live pass, not an ended pass', () => {
+    const tok = (o) => btoa(JSON.stringify(o)) + '.sig';
+    expect(unlocked('pro', 10, [tok({ p: 'pro', x: 0 })])).toBe(true);
+    expect(unlocked('pro', 10, [tok({ p: 'pass', x: 100 })])).toBe(true);
+    expect(unlocked('pro', 200, [tok({ p: 'pass', x: 100 })])).toBe(false);
+    expect(unlocked('pass', 10, [tok({ p: 'pro', x: 0 })])).toBe(false);
+    expect(unlocked('pro', 10, ['garbage'])).toBe(false);
   });
 });
