@@ -431,3 +431,11 @@ a.card.card:hover,.feat.feat:hover{transform:translateY(-4px);box-shadow:0 30px 
 .plan span:after{content:"";position:absolute;left:39px;top:8px;width:10px;height:10px;border-radius:50%;background:var(--s1);border:2px solid var(--ac)}
 .plan p{margin:0;font-size:15.5px}
 .report .kwh{margin-top:20px}
+
+/* free early read */
+.arow.open .asum{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:14px 16px}
+.lockbox{position:relative;margin:18px 0 0;border-radius:22px;padding:4px 18px 20px;background:linear-gradient(var(--s1),var(--s1)) padding-box,var(--grad) border-box;border:1.5px solid transparent}
+.focus.blurred p{filter:blur(4px);user-select:none}
+.better.locked p:last-child{color:var(--mu);font-size:14.5px}
+.better.locked .kwh:before{content:"🔒 ";filter:grayscale(1)}
+.unlock{margin:10px 0 16px;padding-left:20px}.unlock li{margin:5px 0;font-size:15.5px}.unlock li::marker{color:var(--ac)}

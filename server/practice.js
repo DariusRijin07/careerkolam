@@ -6,20 +6,27 @@
  * Cloudflare settings (all set by the site owner in the dashboard):
  *   ANTHROPIC_API_KEY   key from the Claude Console, saved as an encrypted Secret
  *   PRACTICE_KV         a KV namespace binding, used to count tests per pass and hold questions
- *   ANTHROPIC_MODEL     optional, default claude-opus-5-5
+ *   ANTHROPIC_MODEL     optional, default claude-sonnet-5-5
  *   PRACTICE_EFFORT     optional, low | medium | high, default medium
- *   PRACTICE_PER_PASS   optional, tests allowed per pass, default 5 (see README for cost per test)
- * It also needs payments set up (server/pay.js), since only a paid pass unlocks it.
+ *   PRACTICE_PER_PASS   optional, tests allowed per pass, default 8 (see README for cost per test)
+ *   FREE_MODEL          optional, model for free previews, default the same as ANTHROPIC_MODEL
+ *   FREE_PER_DAY        optional, free previews per visitor (by hashed IP) per day, default 1; 0 turns them off
+ *   FREE_DAILY_CAP      optional, free previews for the whole site per day, default 50
+ * The full report needs payments set up (server/pay.js), since only a paid pass unlocks it.
+ * Anyone can try a free preview: 2 of the 8 questions, with an early read on those answers.
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { enabled as payOn, readToken, json } from './pay.js';
 export { json };
 
-export const MODEL = 'claude-opus-5-5';
+// Darius chose Sonnet 5.5 on Dec 20 for its balance of feedback quality and cost.
+export const MODEL = 'claude-sonnet-5-5';
 const N_QUESTIONS = 8;
 const LIMITS = { jd: [150, 9000], answer: 3000, role: 120 };
 
-export const perPass = (env) => Math.max(1, Number(env.PRACTICE_PER_PASS) || 5);
+export const perPass = (env) => Math.max(1, Number(env.PRACTICE_PER_PASS) || 8);
+export const FREE_QUESTIONS = 2;
+export const freeReady = (env) => !!(env.ANTHROPIC_API_KEY && env.PRACTICE_KV) && Number(env.FREE_PER_DAY ?? 1) > 0;
 export const practiceReady = (env) => !!(env.ANTHROPIC_API_KEY && env.PRACTICE_KV && payOn(env));
 
 /* ---------- prompts ---------- */
@@ -86,14 +93,15 @@ const GRADE_SCHEMA = {
 /* ---------- Claude calls ---------- */
 const client = (env) => new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 2, timeout: 90_000 });
 
-async function ask(env, prompt, schema, maxTokens) {
+async function ask(env, prompt, schema, maxTokens, { free = false } = {}) {
   const res = await client(env).beta.messages.create({
-    model: env.ANTHROPIC_MODEL || MODEL,
+    model: (free && env.FREE_MODEL) || env.ANTHROPIC_MODEL || MODEL,
     max_tokens: maxTokens,
     // On a safety decline, the API retries on a fallback model it picks; see the README.
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
-    output_config: { effort: env.PRACTICE_EFFORT || 'medium', format: { type: 'json_schema', schema } },
+    // Free previews think less, to keep their cost low.
+    output_config: { effort: free ? 'low' : env.PRACTICE_EFFORT || 'medium', format: { type: 'json_schema', schema } },
     system: SYSTEM,
     messages: [{ role: 'user', content: prompt }],
   });
@@ -124,12 +132,42 @@ async function usePass(env, token) {
   return { ...t, used: used + 1, cap };
 }
 
+/**
+ * Free preview limits, so new accounts or a cleared browser don't give endless free tests:
+ * each visitor (a salted hash of their IP address, never the address itself) gets FREE_PER_DAY,
+ * and the whole site gets FREE_DAILY_CAP a day, which caps what free previews can cost.
+ */
+async function useFree(env, request) {
+  const day = new Date().toISOString().slice(0, 10);
+  const ip = request?.headers?.get('CF-Connecting-IP') || 'unknown';
+  const salt = env.RAZORPAY_KEY_SECRET || env.ANTHROPIC_API_KEY;
+  const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${salt}:${day}:${ip}`)))].slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('');
+  const mine = `free:${day}:${hash}`, all = `free:${day}:all`;
+  const perVisitor = Number(env.FREE_PER_DAY ?? 1), cap = Number(env.FREE_DAILY_CAP || 50);
+  const [m, a] = await Promise.all([env.PRACTICE_KV.get(mine), env.PRACTICE_KV.get(all)]);
+  if ((Number(m) || 0) >= perVisitor) throw new Coach('You\'ve used today\'s free preview. Come back tomorrow, or get the Job Hunt Pass for full tests now.', 429);
+  if ((Number(a) || 0) >= cap) throw new Coach('Free previews are full for today. Please try again tomorrow, or get the Job Hunt Pass for full tests now.', 429);
+  await Promise.all([env.PRACTICE_KV.put(mine, String((Number(m) || 0) + 1), { expirationTtl: 2 * 86400 }), env.PRACTICE_KV.put(all, String((Number(a) || 0) + 1), { expirationTtl: 2 * 86400 })]);
+}
+
+const PREVIEW_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['readiness', 'summary', 'answers', 'focus_titles'],
+  properties: {
+    readiness: { type: 'integer', description: '0 to 100: an early read from these answers only' },
+    summary: { type: 'string', description: 'One encouraging sentence on where they stand' },
+    answers: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['score', 'went_well', 'improve'], properties: { score: { type: 'integer', description: '0 to 10' }, went_well: { type: 'string' }, improve: { type: 'string', description: 'The single most useful fix, one sentence' } } } },
+    focus_titles: { type: 'array', items: { type: 'string' }, description: 'The 3 areas that would lift them most, 2 to 5 words each, no detail' },
+  },
+};
+
 /* ---------- endpoints ---------- */
-export async function makeQuestions(env, body) {
-  if (!practiceReady(env)) return json({ error: 'Job practice is not switched on yet.' }, 503);
+export async function makeQuestions(env, body, request) {
+  const free = !!body.free;
+  if (free ? !freeReady(env) : !practiceReady(env)) return json({ error: free ? 'Free previews are not switched on yet.' : 'Job practice is not switched on yet.' }, 503);
   const jd = String(body.jd || '').trim();
   if (jd.length < LIMITS.jd[0]) return json({ error: 'Paste the full job post, with the responsibilities and requirements, so the questions fit it.' }, 400);
-  const pass = await usePass(env, body.token);
+  const pass = free ? null : await usePass(env, body.token);
+  if (free) await useFree(env, request);
   const about = clip(body.about, 2500).trim();
   const prompt = `Write a practice interview for this job. Make exactly ${N_QUESTIONS} questions, in the order an Indian campus or off-campus interview usually runs:
 - 1 warm-up HR question (kind "hr")
@@ -142,22 +180,73 @@ ${about ? `\nWhat the candidate has told us about themselves (use it only to pic
 <job_post>
 ${clip(jd, LIMITS.jd[1])}
 </job_post>`;
-  const out = await ask(env, prompt, QUESTIONS_SCHEMA, 6000);
+  const out = await ask(env, prompt, QUESTIONS_SCHEMA, 6000, { free });
   const questions = (out.questions || []).slice(0, N_QUESTIONS).map((q, i) => ({ id: i, q: clip(q.q, 400), kind: q.kind, skill: clip(q.skill, 60), look_for: (q.look_for || []).slice(0, 4).map((x) => clip(x, 160)) }));
   if (questions.length < 4) throw new Coach('We couldn\'t make enough questions from this post. Please paste the full job description.', 422);
   const testId = id();
-  const test = { role: clip(out.role, LIMITS.role), company: clip(out.company, 80), skills: (out.skills || []).slice(0, 8).map((s) => clip(s, 40)), questions, jd: clip(jd, LIMITS.jd[1]), pay: pass.i, graded: false };
+  const test = { role: clip(out.role, LIMITS.role), company: clip(out.company, 80), skills: (out.skills || []).slice(0, 8).map((s) => clip(s, 40)), questions, jd: clip(jd, LIMITS.jd[1]), pay: pass?.i || null, free, graded: false };
   await env.PRACTICE_KV.put(`test:${testId}`, JSON.stringify(test), { expirationTtl: 3 * 86400 });
-  return json({ testId, role: test.role, company: test.company, skills: test.skills, questions: questions.map(({ id: n, q, kind, skill }) => ({ id: n, q, kind, skill })), used: pass.used, cap: pass.cap });
+  const shown = free ? questions.slice(0, FREE_QUESTIONS) : questions;
+  return json({ testId, free, total: questions.length, role: test.role, company: test.company, skills: test.skills, questions: publicQs(shown), used: pass?.used, cap: pass?.cap });
+}
+const publicQs = (qs) => qs.map(({ id: n, q, kind, skill }) => ({ id: n, q, kind, skill }));
+
+/** After buying the pass, turn a free preview into a full test: counts one test, reveals all 8 questions. */
+export async function claimTest(env, body) {
+  if (!practiceReady(env)) return json({ error: 'Job practice is not switched on yet.' }, 503);
+  const key = `test:${String(body.testId || '')}`;
+  const raw = await env.PRACTICE_KV.get(key);
+  if (!raw) return json({ error: 'This preview has expired. Start a new test with your pass.' }, 404);
+  const test = JSON.parse(raw);
+  const t = await readToken(env.RAZORPAY_KEY_SECRET, body.token);
+  if (test.pay && t?.i === test.pay) return json({ testId: body.testId, free: false, total: test.questions.length, role: test.role, company: test.company, skills: test.skills, questions: publicQs(test.questions) });
+  if (!test.free || test.pay) return json({ error: 'This test belongs to another pass.' }, 403);
+  const pass = await usePass(env, body.token);
+  test.pay = pass.i; test.free = false;
+  await env.PRACTICE_KV.put(key, JSON.stringify(test), { expirationTtl: 3 * 86400 });
+  return json({ testId: body.testId, free: false, total: test.questions.length, role: test.role, company: test.company, skills: test.skills, questions: publicQs(test.questions), used: pass.used, cap: pass.cap });
+}
+
+/** The early read on the free questions: a partial score and one fix per answer. Once per test. */
+async function gradePreview(env, key, test, body) {
+  if (test.preview) return json(test.preview);
+  const answers = test.questions.slice(0, FREE_QUESTIONS).map((_, i) => clip((body.answers || [])[i], LIMITS.answer).trim());
+  if (!answers.some(Boolean)) return json({ error: 'Answer at least one question to see your early read.' }, 400);
+  const prompt = `Give a short early read on the first ${FREE_QUESTIONS} answers of a practice interview for the role "${test.role}"${test.company ? ` at ${test.company}` : ''}.
+Score each from 0 to 10 for this role at fresher level (a blank answer scores 0). Give one thing that went well and the single most useful fix for each. Then name, in a few words each, the 3 areas that would lift them most for this job post overall.
+
+<job_post>
+${test.jd}
+</job_post>
+
+${test.questions.slice(0, FREE_QUESTIONS).map((q, i) => `<question n="${i + 1}" kind="${q.kind}">
+${q.q}
+A strong answer covers: ${q.look_for.join('; ')}
+<answer>
+${answers[i] || '(left blank)'}
+</answer>
+</question>`).join('\n\n')}`;
+  const g = await ask(env, prompt, PREVIEW_SCHEMA, 3000, { free: true });
+  const preview = {
+    preview: true, role: test.role, company: test.company, readiness: clamp(g.readiness, 0, 100), summary: softenOutcome(clip(g.summary, 300)),
+    answers: test.questions.slice(0, FREE_QUESTIONS).map((q, i) => ({ id: i, q: q.q, kind: q.kind, skill: q.skill, answer: answers[i], score: answers[i] ? clamp(g.answers?.[i]?.score, 0, 10) : 0, went_well: softenOutcome(clip(g.answers?.[i]?.went_well, 300)), improve: [softenOutcome(clip(g.answers?.[i]?.improve, 300))].filter(Boolean) })),
+    focus_titles: (g.focus_titles || []).slice(0, 3).map((x) => clip(x, 60)),
+    locked: test.questions.length - FREE_QUESTIONS,
+  };
+  test.preview = preview;
+  await env.PRACTICE_KV.put(key, JSON.stringify(test), { expirationTtl: 3 * 86400 });
+  return json(preview);
 }
 
 export async function gradeAnswers(env, body) {
+  const key = `test:${String(body.testId || '')}`;
+  const raw = env.PRACTICE_KV ? await env.PRACTICE_KV.get(key) : null;
+  if (!raw) return json({ error: 'This practice test has expired. Start a new one.' }, 404);
+  const test = JSON.parse(raw);
+  if (test.free && !test.pay) return gradePreview(env, key, test, body);
   if (!practiceReady(env)) return json({ error: 'Job practice is not switched on yet.' }, 503);
   const t = await readToken(env.RAZORPAY_KEY_SECRET, body.token);
   if (!t || t.p !== 'pass') return json({ error: 'Job practice comes with the Job Hunt Pass. Your pass is missing or has ended.' }, 402);
-  const raw = await env.PRACTICE_KV.get(`test:${String(body.testId || '')}`);
-  if (!raw) return json({ error: 'This practice test has expired. Start a new one.' }, 404);
-  const test = JSON.parse(raw);
   if (test.pay !== t.i) return json({ error: 'This practice test belongs to another pass.' }, 403);
   if (test.graded) return json(test.result);
   const answers = test.questions.map((_, i) => clip((body.answers || [])[i], LIMITS.answer).trim());
@@ -201,7 +290,7 @@ ${answers[i] || '(left blank)'}
 export const handlePractice = (fn) => async ({ request, env }) => {
   try {
     const body = await request.json().catch(() => ({}));
-    return await fn(env, body);
+    return await fn(env, body, request);
   } catch (e) {
     if (e instanceof Coach) return json({ error: e.message }, e.status);
     return json({ error: 'The practice coach is busy right now. Please try again in a minute.', detail: String(e?.message || e).slice(0, 200) }, 502);

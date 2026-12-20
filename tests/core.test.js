@@ -438,14 +438,14 @@ describe('payments (browser)', () => {
   });
 });
 
-import { makeQuestions, gradeAnswers, practiceReady, softenOutcome } from '../server/practice.js';
+import { makeQuestions, gradeAnswers, claimTest, practiceReady, softenOutcome } from '../server/practice.js';
 import { tokenFor } from '../src/pay.js';
 
 describe('job practice (server)', () => {
   const kv = () => { const m = new Map(); return { m, get: async (k) => m.get(k) ?? null, put: async (k, v) => { m.set(k, v); } }; };
   const base = { RAZORPAY_KEY_ID: 'rzp_test_abc', RAZORPAY_KEY_SECRET: 'shh-secret', ANTHROPIC_API_KEY: 'sk-test' };
   const JD = 'Junior Data Analyst (Freshers), Chennai. Clean and analyse data with SQL and Python, build Power BI dashboards, present insights to business teams. Requirements: B.E/B.Tech, SQL, Excel, basic statistics.';
-  const msg = (obj) => new Response(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(obj) }], usage: { input_tokens: 10, output_tokens: 10 } }), { headers: { 'content-type': 'application/json' } });
+  const msg = (obj) => new Response(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(obj) }], usage: { input_tokens: 10, output_tokens: 10 } }), { headers: { 'content-type': 'application/json' } });
   const Q = { role: 'Junior Data Analyst', company: '', skills: ['SQL', 'Power BI'], questions: Array.from({ length: 8 }, (_, i) => ({ q: `Question ${i + 1}?`, kind: i === 0 ? 'hr' : 'technical', skill: 'SQL', look_for: ['a', 'b', 'c'] })) };
   const G = { readiness: 140, summary: 'You will be selected for sure if you practise.', strengths: ['Clear SQL'], focus: [{ area: 'Numbers', why: 'w', how: 'h' }], answers: Array.from({ length: 8 }, () => ({ score: 12, went_well: 'ok', improve: ['x'], stronger_answer: 'y' })), plan: Array.from({ length: 7 }, (_, i) => ({ day: `Day ${i + 1}`, task: 't' })), keywords: ['SQL'] };
 
@@ -466,7 +466,7 @@ describe('job practice (server)', () => {
       const r = await (await makeQuestions(env, { token: pass, jd: JD })).json();
       expect(r.questions).toHaveLength(8);
       expect(r.questions[0]).not.toHaveProperty('look_for');
-      expect(sent[0]).toMatchObject({ model: 'claude-opus-5-5', fallbacks: 'default', output_config: { effort: 'medium', format: { type: 'json_schema' } } });
+      expect(sent[0]).toMatchObject({ model: 'claude-sonnet-5-5', fallbacks: 'default', output_config: { effort: 'medium', format: { type: 'json_schema' } } });
       await expect(makeQuestions(env, { token: pass, jd: JD })).rejects.toThrow(/used all 1/);
     } finally { globalThis.fetch = real; }
   });
@@ -503,5 +503,51 @@ describe('job practice (server)', () => {
     const a = tok({ p: 'pass', x: 50 }), b = tok({ p: 'pass', x: 500 }), c = tok({ p: 'pro', x: 0 });
     expect(tokenFor('pass', 100, [a, b, c])).toBe(b);
     expect(tokenFor('pass', 1000, [a, b, c])).toBe('');
+  });
+});
+
+describe('job practice free preview', () => {
+  const kv = () => { const m = new Map(); return { m, get: async (k) => m.get(k) ?? null, put: async (k, v) => { m.set(k, v); } }; };
+  const env0 = { RAZORPAY_KEY_ID: 'rzp_test_abc', RAZORPAY_KEY_SECRET: 'shh-secret', ANTHROPIC_API_KEY: 'sk-test' };
+  const JD = 'Junior Data Analyst (Freshers), Chennai. Clean and analyse data with SQL and Python, build Power BI dashboards, present insights to business teams. Requirements: B.E/B.Tech, SQL, Excel, basic statistics.';
+  const reply = (obj) => new Response(JSON.stringify({ id: 'm', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(obj) }], usage: { input_tokens: 1, output_tokens: 1 } }), { headers: { 'content-type': 'application/json' } });
+  const Q = { role: 'Junior Data Analyst', company: '', skills: ['SQL'], questions: Array.from({ length: 8 }, (_, i) => ({ q: `Q${i}?`, kind: 'technical', skill: 'SQL', look_for: ['a'] })) };
+  const PV = { readiness: 55, summary: 'Good start.', answers: [{ score: 6, went_well: 'ok', improve: 'add a number' }, { score: 4, went_well: 'ok', improve: 'give an example' }], focus_titles: ['Numbers', 'Structure', 'Statistics'] };
+  const req = (ip) => ({ headers: { get: (h) => (h === 'CF-Connecting-IP' ? ip : null) } });
+
+  it('gives 2 questions free at low effort, one preview a day per visitor, and a site-wide cap', async () => {
+    const env = { ...env0, PRACTICE_KV: kv(), FREE_DAILY_CAP: '2' };
+    const real = globalThis.fetch; const sent = [];
+    globalThis.fetch = async (u, init) => { sent.push(JSON.parse(init.body)); return reply(Q); };
+    try {
+      const r = await (await makeQuestions(env, { free: true, jd: JD }, req('1.1.1.1'))).json();
+      expect(r).toMatchObject({ free: true, total: 8 });
+      expect(r.questions).toHaveLength(2);
+      expect(sent[0].output_config.effort).toBe('low');
+      await expect(makeQuestions(env, { free: true, jd: JD }, req('1.1.1.1'))).rejects.toThrow(/today's free preview/);
+      await makeQuestions(env, { free: true, jd: JD }, req('2.2.2.2'));
+      await expect(makeQuestions(env, { free: true, jd: JD }, req('3.3.3.3'))).rejects.toThrow(/full for today/);
+      expect([...env.PRACTICE_KV.m.keys()].join(' ')).not.toMatch(/1\.1\.1\.1/);
+    } finally { globalThis.fetch = real; }
+  });
+
+  it('grades the preview once with no pass, then a pass claims the test and opens all 8', async () => {
+    const env = { ...env0, PRACTICE_KV: kv() };
+    const real = globalThis.fetch; let calls = 0;
+    globalThis.fetch = async () => (calls++ === 0 ? reply(Q) : reply(PV));
+    try {
+      const { testId } = await (await makeQuestions(env, { free: true, jd: JD }, req('9.9.9.9'))).json();
+      const p = await (await gradeAnswers(env, { testId, answers: ['I used SQL', 'In my project...'] })).json();
+      expect(p).toMatchObject({ preview: true, readiness: 55, locked: 6 });
+      expect(p.answers[0]).not.toHaveProperty('stronger_answer');
+      expect(await (await gradeAnswers(env, { testId, answers: [] })).json()).toEqual(p);
+      expect(calls).toBe(2);
+      const pass = await makeToken(env.RAZORPAY_KEY_SECRET, { plan: 'pass', paymentId: 'pay_7' });
+      const c = await (await claimTest(env, { token: pass, testId })).json();
+      expect(c.questions).toHaveLength(8);
+      expect(c.free).toBe(false);
+      const other = await makeToken(env.RAZORPAY_KEY_SECRET, { plan: 'pass', paymentId: 'pay_8' });
+      expect((await claimTest(env, { token: other, testId })).status).toBe(403);
+    } finally { globalThis.fetch = real; }
   });
 });

@@ -120,8 +120,19 @@ live Job Hunt Pass, so payments must be set up first.
    `PAID_PLANS` to `pro,pass` so the pass goes on sale.
 5. Deploy again with the Wrangler command below.
 
-Optional settings: `ANTHROPIC_MODEL` (default `claude-opus-5-5`), `PRACTICE_EFFORT` (`low`, `medium`
-or `high`, default `medium`) and `PRACTICE_PER_PASS` (tests per pass, default 5).
+Optional settings: `ANTHROPIC_MODEL` (default `claude-sonnet-5-5`), `PRACTICE_EFFORT` (`low`, `medium`
+or `high`, default `medium`) and `PRACTICE_PER_PASS` (tests per pass, default 8).
+
+**Free preview.** Anyone can try 2 of the 8 questions and get an early read (a partial score, one fix
+per answer and the titles of their 3 focus areas). The rest of the report is locked until they buy the
+pass, and buying carries their 2 answers into the full test. Free previews run at low effort to keep
+their cost down. Limits stop people from collecting free tests with new accounts or a cleared browser:
+- `FREE_PER_DAY`: free previews per visitor per day, counted by a salted hash of their IP address (the
+  address itself is never stored). Default 1. Set it to 0 to turn free previews off.
+- `FREE_DAILY_CAP`: free previews for the whole site per day. Default 50, which caps free previews at
+  about $2 a day on Sonnet 5.5.
+- `FREE_MODEL`: a different model for free previews only, if you want them cheaper still.
+Free previews need only `ANTHROPIC_API_KEY` and `PRACTICE_KV`; the full report also needs payments.
 
 **Rough cost per test** (two AI calls: questions, then feedback), from Anthropic's list prices
 per million tokens. Real cost depends on how long the job post and answers are, so check your
@@ -129,8 +140,8 @@ first week of usage in the Claude Console.
 
 | Model | Price per million tokens (in / out) | About per test | Notes |
 | --- | --- | --- | --- |
-| `claude-opus-5-5` (default) | $4 / $20 | $0.20 | Best feedback. With the ₹99 pass, keep `PRACTICE_PER_PASS` at about 5 |
-| `claude-sonnet-5-5` | $2 / $10 | $0.10 | About half the cost |
+| `claude-sonnet-5-5` (default, chosen Dec 20) | $2 / $10 | $0.10 a full test, about $0.04 a free preview | 8 tests per ₹99 pass keeps you above cost |
+| `claude-opus-5-5` | $4 / $20 | $0.20 | Richer feedback; keep `PRACTICE_PER_PASS` at about 5 |
 | `claude-haiku-5-5` | $0.10 / $0.50 | under $0.01 | Lowest cost; lets you raise the limit a lot |
 
 If a request is declined for safety reasons, the API retries it on a fallback model it picks

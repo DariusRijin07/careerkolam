@@ -41,7 +41,8 @@
 <div class="gtext">
 <h3>Your personal interview coach, for every job you apply to</h3>
 <ul class="steps0"><li>Questions built from the job's own must-have skills, at fresher level</li><li>A readiness score and what's holding it back, in plain words</li><li>A stronger version of every answer, built on what you wrote</li><li>A 7-day plan, an hour a day</li><li><span id="capN">Several</span> job practice tests in 30 days, plus the Pro templates</li></ul>
-<div class="btns"><button class="btn acc" type="button" id="buyPass" disabled>Job Hunt Pass · Coming soon</button><a class="btn line" href="/interview/">Free practice tests</a></div>
+<div class="btns"><button class="btn acc" type="button" id="tryFree" hidden>Try 2 questions free</button><button class="btn line" type="button" id="buyPass" disabled>Job Hunt Pass · Coming soon</button></div>
+<p class="note">The free preview gives you 2 questions written for your job and an early read on your answers. One free preview a day.</p>
 <p class="status" id="gateMsg" role="status"></p>
 <details class="restore" id="restoreBox" hidden><summary>Paid already on another device?</summary><label for="pid">Payment ID from your Razorpay receipt</label><div class="row" style="margin-top:6px"><input id="pid" type="text" placeholder="pay_…" autocomplete="off" spellcheck="false"><button class="btn line sm" type="button" id="restoreGo">Unlock</button></div></details>
 </div>
@@ -53,6 +54,7 @@
 <label for="jd">Job description</label>
 <textarea id="jd" rows="10" placeholder="Paste the full job post: title, responsibilities and requirements"></textarea>
 <label class="check" id="resumeRow"><input type="checkbox" id="useResume" checked> <span>Tailor the questions to my saved resume <small id="resumeHint"></small></span></label>
+<p class="note" id="freeSetup" hidden>Free preview: you'll answer 2 questions written for this job and get an early read. The full test has 8.</p>
 <div class="row"><button class="btn acc" type="button" id="start">Write my questions</button></div>
 <p class="status" id="setupMsg" role="status"></p>
 <p class="note">Your job post and answers are sent to our AI coach to write the questions and feedback. Don't paste anything private.</p>
@@ -66,6 +68,7 @@
 <label for="rAns" class="vh">Your answer</label>
 <textarea id="rAns" rows="8" placeholder="Answer the way you'd say it in the room. Use an example and a number where you can."></textarea>
 <p class="count" id="rCount"></p>
+<p class="note" id="freeNote" hidden></p>
 <div class="rdots" id="rDots" aria-label="Questions"></div>
 <div class="row"><button class="btn line sm" type="button" id="rPrev">Back</button><button class="btn acc sm" type="button" id="rNext">Next question</button><button class="btn acc sm" type="button" id="rDone" hidden>Finish and get my score</button><button class="btn ghost" type="button" id="rQuit">Start over</button></div>
 <p class="status" id="runMsg" role="status"></p>
@@ -77,7 +80,7 @@
 
 <div id="vReport" hidden>
 <div id="report" class="report"></div>
-<div class="row"><button class="btn acc sm" type="button" id="samePost">New questions, same job</button><button class="btn line sm" type="button" id="again">Practise another job</button><button class="btn line sm" type="button" id="copyPlan">Copy my plan</button></div>
+<div class="row" id="repBtns"><button class="btn acc sm" type="button" id="samePost">New questions, same job</button><button class="btn line sm" type="button" id="again">Practise another job</button><button class="btn line sm" type="button" id="copyPlan">Copy my plan</button></div>
 <p class="status" id="repMsg" role="status"></p>
 </div>
 
