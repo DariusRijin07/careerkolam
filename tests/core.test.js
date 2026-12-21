@@ -7,6 +7,7 @@ import { genSum } from '../src/summary.js';
 import { makePdf, clean, fileName } from '../src/pdf.js';
 import { clone } from '../src/utils.js';
 import { TEMPLATES, TEMPLATE_IDS, arrange, isPaid, showsPhoto } from '../src/templates.js';
+import { PREMIUM_IDS, premiumHtml, chipsOf, initials, kind } from '../src/premium.js';
 
 const withJd = (jd, base = SAMPLE) => ({ ...clone(base), jd });
 
@@ -211,11 +212,13 @@ describe('storage', () => {
 });
 
 describe('templates', () => {
-  it('lists six free templates and three paid Pro ones', () => {
-    expect(TEMPLATE_IDS).toEqual(['classic', 'sidebar', 'compact', 'minimal', 'navy', 'timeline', 'pro', 'band', 'editorial']);
-    expect(TEMPLATES.filter((t) => !isPaid(t.id)).map((t) => t.id)).toEqual(['classic', 'sidebar', 'compact', 'minimal', 'navy', 'timeline']);
-    expect(['pro', 'band', 'editorial'].every(isPaid)).toBe(true);
-    expect(TEMPLATES.filter((t) => showsPhoto(t.id)).map((t) => t.id)).toEqual(['navy', 'band']);
+  it('lists nine free templates and ten paid premium ones', () => {
+    const free = ['classic', 'sidebar', 'compact', 'minimal', 'navy', 'timeline', 'pro', 'band', 'editorial'];
+    expect(TEMPLATE_IDS).toEqual([...free, ...PREMIUM_IDS]);
+    expect(PREMIUM_IDS).toHaveLength(10);
+    expect(TEMPLATES.filter((t) => !isPaid(t.id)).map((t) => t.id)).toEqual(free);
+    expect(PREMIUM_IDS.every(isPaid)).toBe(true);
+    expect(TEMPLATES.filter((t) => showsPhoto(t.id)).map((t) => t.id)).toEqual(['navy', 'band', 'aurora', 'graphite', 'emerald', 'sunrise']);
   });
 
   it('puts the same sections in the dark side column of Navy column', () => {
@@ -263,13 +266,19 @@ describe('pdf', () => {
     const pos = (raw, t) => raw.indexOf(`(${t})`);
     for (const id of TEMPLATE_IDS) {
       const raw = makePdf(m, { template: id }).output();
-      const H = (t) => (id === 'minimal' || id === 'editorial' ? t : t.toUpperCase());
-      // Editorial writes the surname as its own piece of text, in italics
-      const nm = id === 'editorial' ? 'Raman' : 'Priya Raman';
+      const H = (t) => (['minimal', 'editorial', 'ivory', 'monogram'].includes(id) ? t : t.toUpperCase());
+      // Editorial and Sunrise write the surname as its own piece of text, in another colour
+      const nm = id === 'editorial' || id === 'sunrise' ? 'Raman' : 'Priya Raman';
       expect(pos(raw, nm), id).toBeGreaterThan(0);
       expect(pos(raw, nm), id).toBeLessThan(pos(raw, H('Summary')));
       expect(pos(raw, H('Summary')), id).toBeLessThan(pos(raw, H('Education')));
       expect(pos(raw, H('Education')), id).toBeLessThan(pos(raw, H('Projects')));
+    }
+    // Two-column premium designs: skills and extras come after all the main content
+    for (const id of ['graphite', 'emerald']) {
+      const raw = makePdf(m, { template: id }).output();
+      expect(pos(raw, 'ACHIEVEMENTS AND ACTIVITIES'), id).toBeLessThan(pos(raw, 'SKILLS'));
+      expect(pos(raw, 'priya.raman@example.com'), id).toBeGreaterThan(pos(raw, 'PROJECTS'));
     }
     // Sidebar: the side column is written after all the main content
     const side = makePdf(m, { template: 'sidebar' }).output();
@@ -295,10 +304,10 @@ describe('pdf', () => {
     const S = { ...clone(SAMPLE), photo: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAoACgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwC5RRRXjH0oUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFAH/2Q==' };
     const m = model(S);
     expect(m.photo).toMatch(/^data:image\/jpeg/);
-    for (const id of ['navy', 'band']) {
+    for (const id of ['navy', 'band', 'aurora', 'graphite', 'emerald', 'sunrise']) {
       const raw = makePdf(m, { template: id }).output();
       expect(raw, id).toContain('/Subtype /Image');
-      expect(raw.indexOf('(Priya Raman)'), id).toBeGreaterThan(0);
+      expect(raw.indexOf(id === 'sunrise' ? '(Raman)' : '(Priya Raman)'), id).toBeGreaterThan(0);
     }
     expect(makePdf(m, { template: 'classic' }).output()).not.toContain('/Subtype /Image');
     // A broken photo is skipped, not fatal
@@ -549,5 +558,35 @@ describe('job practice free preview', () => {
       const other = await makeToken(env.RAZORPAY_KEY_SECRET, { plan: 'pass', paymentId: 'pay_8' });
       expect((await claimTest(env, { token: other, testId })).status).toBe(403);
     } finally { globalThis.fetch = real; }
+  });
+});
+
+describe('premium templates', () => {
+  it('fits a typical fresher resume on one page in every premium design', () => {
+    const m = model({ ...clone(SAMPLE), course: '', int: '' });
+    for (const id of PREMIUM_IDS) expect(makePdf(m, { template: id }).getNumberOfPages(), id).toBe(1);
+  });
+
+  it('keeps every skill as real text, one chip each', () => {
+    const raw = makePdf(model(clone(SAMPLE)), { template: 'aurora' }).output();
+    for (const s of ['(Python)', '(Power BI)', '(Scikit-learn)', '(Problem solving)']) expect(raw).toContain(s);
+    expect(chipsOf('Python, SQL; Excel | Git')).toEqual(['Python', 'SQL', 'Excel', 'Git']);
+  });
+
+  it('makes a preview with the same sections, escaped', () => {
+    const m = model({ ...clone(SAMPLE), p: { ...SAMPLE.p, name: '<b>Anu</b> K' } });
+    for (const id of PREMIUM_IDS) {
+      const h = premiumHtml(m, id);
+      expect(h, id).toContain('&lt;b&gt;Anu&lt;/b&gt;');
+      expect(h, id).not.toContain('<b>Anu</b>');
+      for (const t of ['Summary', 'Education', 'Projects', 'Skills']) expect(h, id).toContain(`<span>${t}</span>`);
+    }
+  });
+
+  it('picks contact icons and initials', () => {
+    expect(['a@b.in', '+91 98765 43210', 'linkedin.com/in/a', 'github.com/a', 'Chennai'].map(kind)).toEqual(['mail', 'phone', 'link', 'web', 'pin']);
+    expect(initials('Priya Raman')).toBe('PR');
+    expect(initials('Anu')).toBe('A');
+    expect(initials('')).toBe('CV');
   });
 });

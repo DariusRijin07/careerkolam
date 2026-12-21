@@ -11,6 +11,8 @@ import { payStatus, buy, restore, unlocked } from './pay.js';
 import { $, dotLi, tipLi, msg as show, onOtherTabSave } from './ui.js';
 import { TEMPLATES, arrange, isPaid, showsPhoto, ON_LINE } from './templates.js';
 import { startWizard } from './wizard.js';
+import { isPremium, premiumHtml } from './premium.js';
+import './premium.css';
 
 let S = load();
 let undoS = null;
@@ -47,6 +49,7 @@ function groups() {
 /* ---------- preview ---------- */
 /** Resume HTML for a template. Same order as the PDF: header, main column, then side column. */
 function resumeHtml(m, tpl) {
+  if (isPremium(tpl)) return premiumHtml(m, tpl);
   const secs = (list) => list.map((s) => `<section${tpl === 'timeline' && ON_LINE.has(s.t) ? ' class="tl"' : ''}><h4>${esc(s.t)}</h4>` + s.items.map((it) =>
     `<div class="it">${it.h ? `<div class="ht"><b>${esc(it.h)}</b>${it.r ? `<span>${esc(it.r)}</span>` : ''}</div>` : ''}${it.sub ? `<div class="sb">${esc(it.sub)}</div>` : ''}${it.text ? `<p>${it.lab ? `<b>${esc(it.lab)}:</b> ` : ''}${esc(it.text)}</p>` : ''}${it.b?.length ? `<ul>${it.b.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>`).join('') + '</section>').join('');
   const nm = m.name || 'Your name';
@@ -72,7 +75,7 @@ function resumeHtml(m, tpl) {
 
 function preview(m) {
   const paper = $('#paper');
-  paper.className = 'paper t-' + S.tpl;
+  paper.className = 'paper t-' + S.tpl + (isPremium(S.tpl) ? ' pz' : '');
   paper.innerHTML = resumeHtml(m, S.tpl);
   // Thumbnails show the person's own resume in every template.
   for (const t of TEMPLATES) {
@@ -100,7 +103,7 @@ function draw() {
   const tp = TEMPLATES.find((t) => t.id === S.tpl);
   $('#tplNote').textContent = tp.note + (S.photo && !tp.photo ? ' This template leaves your photo out.' : '');
   $('#phRm').hidden = !S.photo;
-  $('#phMsg').textContent = S.photo ? 'Photo added. It shows in Navy column and Header band.' : '';
+  $('#phMsg').textContent = S.photo ? `Photo added. It shows in ${TEMPLATES.filter((t) => t.photo).map((t) => t.name).join(', ')}.` : '';
   $('#dlPdf').textContent = pro ? `Download ${tp.name}` : 'Download PDF';
   $('#dlWhat').textContent = `${tp.name} template, as a one-page PDF`;
 }
@@ -195,7 +198,7 @@ const closePro = () => { dlg.hidden = true; $('#dlPdf').focus(); };
 function drawPay() {
   $('#proPay').disabled = !canBuy();
   $('#proPay').textContent = canBuy() ? `Pay ₹${PRO_PRICE_INR} with UPI or card` : `Pay ₹${PRO_PRICE_INR} · Coming soon`;
-  $('#proPrev').textContent = canBuy() ? 'One payment unlocks all three Pro templates in this browser. Razorpay sends a receipt with your payment ID, which unlocks them on another device.' : 'Preview only. Payments are not switched on yet, so nothing is charged.';
+  $('#proPrev').textContent = canBuy() ? 'One payment unlocks all 10 premium templates in this browser. Razorpay sends a receipt with your payment ID, which unlocks them on another device.' : 'Preview only. Payments are not switched on yet, so nothing is charged.';
   $('#proRestore').hidden = !canBuy();
 }
 payStatus().then((s) => { pay = s; drawPay(); });
