@@ -1,11 +1,10 @@
 import { jsPDF } from 'jspdf';
 import { arrange, ON_LINE } from './templates.js';
+import { clean } from './pdftext.js';
+import { isPremium, premiumPdf } from './premium.js';
 
-/** jsPDF's built-in fonts only cover Latin-1, so map common characters and drop the rest. */
-export const clean = (s) => String(s || '')
-  .replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-')
-  .replace(/₹/g, 'Rs. ').replace(/…/g, '...').replace(/[•▪●]/g, '-')
-  .replace(/[^\x00-\xFF]/g, '');
+export { clean };
+
 
 const INK = [25, 25, 25], SOFT = [70, 70, 70];
 const TEAL = [11, 93, 82], GOLD = [200, 162, 74];
@@ -32,6 +31,7 @@ const BASE = { ink: INK, soft: SOFT, strong: [15, 15, 15], bullet: [40, 40, 40] 
  * @returns {jsPDF}
  */
 export function makePdf(m, { template = 'classic' } = {}) {
+  if (isPremium(template)) return premiumPdf(m, template);
   const T = THEMES[template] || THEMES.classic;
   const k = T.k || 1;
   const d = new jsPDF({ unit: 'pt', format: 'a4' });

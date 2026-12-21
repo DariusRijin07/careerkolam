@@ -5,6 +5,9 @@
  * Layout ideas (side column, header band, timeline, two-tone name) are common resume
  * patterns; the colours, kolam details and code are CareerKolam's own.
  */
+import { PREMIUM } from './premiumMeta.js';
+import { PRO_PRICE_INR } from './config.js';
+
 export const TEMPLATES = [
   { id: 'classic', name: 'Classic', note: 'One column, black and white. Safe for every ATS.' },
   { id: 'sidebar', name: 'Modern sidebar', note: 'Skills and extras in a side column. ATS still reads the main column first.' },
@@ -12,9 +15,11 @@ export const TEMPLATES = [
   { id: 'minimal', name: 'Minimal', note: 'Serif headings, centred name, wide margins. Calm and formal.' },
   { id: 'navy', name: 'Navy column', photo: true, note: 'Dark side column with your contact, skills and an optional photo. ATS still reads the main column first.' },
   { id: 'timeline', name: 'Timeline', note: 'Education, projects and internships on a line of dots, newest first. One column, ATS-safe.' },
-  { id: 'pro', name: 'Kolam Pro', price: 49, note: 'Coloured name and headings with a kolam accent.' },
-  { id: 'band', name: 'Header band', price: 49, photo: true, note: 'Your name on a teal band with kolam dots and an optional photo. One column below, ATS-safe.' },
-  { id: 'editorial', name: 'Editorial', price: 49, note: 'Large two-tone name, a ruled contact strip and serif headings. One column, ATS-safe.' },
+  { id: 'pro', name: 'Kolam Pro', note: 'Coloured name and headings with a kolam accent.' },
+  { id: 'band', name: 'Header band', photo: true, note: 'Your name on a teal band with kolam dots and an optional photo. One column below, ATS-safe.' },
+  { id: 'editorial', name: 'Editorial', note: 'Large two-tone name, a ruled contact strip and serif headings. One column, ATS-safe.' },
+  // Premium designs (src/premium.js), unlocked with Pro
+  ...Object.entries(PREMIUM).map(([id, t]) => ({ id, name: t.name, price: PRO_PRICE_INR, photo: t.photo, premium: true, note: t.note })),
 ];
 export const TEMPLATE_IDS = TEMPLATES.map((t) => t.id);
 export const isPaid = (id) => !!TEMPLATES.find((t) => t.id === id)?.price;
