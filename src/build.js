@@ -153,6 +153,12 @@ $('#copyTxt').onclick = async () => {
   catch { msg('#pmsg', 'Copying is blocked here. Select the text in the preview instead.'); }
 };
 $('#printIt').onclick = () => window.print();
+$('#shareLink').onclick = async () => {
+  const url = 'https://careerkolam.pages.dev/';
+  if (navigator.share) { try { await navigator.share({ title: 'CareerKolam', text: 'Free ATS resume builder for freshers', url }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(url); msg('#pmsg', 'Link copied. Send it to a friend.'); }
+  catch { msg('#pmsg', 'Copying is blocked here. The link is careerkolam.pages.dev'); }
+};
 
 /* ---------- optional photo: cropped square, shrunk, kept in this browser only ---------- */
 $('#phIn').addEventListener('change', (e) => {

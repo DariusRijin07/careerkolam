@@ -96,3 +96,5 @@
 @media(max-width:640px){.wbar{top:76px}.wwhere{font-size:13px}}
 @keyframes fadein{from{opacity:0}}
 @media print{.wnav,.wbar,.wmain,.pvhead,.wscrim{display:none!important}.wiz{display:block}.wpv{position:static}#pvBody{display:block!important}}
+
+.sharecard{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;justify-content:space-between;margin-top:14px}.sharecard .pvbar{margin:0}
