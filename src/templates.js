@@ -5,7 +5,7 @@
  * Layout ideas (side column, header band, timeline, two-tone name) are common resume
  * patterns; the colours, kolam details and code are CareerKolam's own.
  */
-import { PREMIUM } from './premium.js';
+import { PREMIUM } from './premiumMeta.js';
 import { PRO_PRICE_INR } from './config.js';
 
 export const TEMPLATES = [

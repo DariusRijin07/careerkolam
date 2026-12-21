@@ -11,8 +11,9 @@ import { payStatus, buy, restore, unlocked } from './pay.js';
 import { $, dotLi, tipLi, msg as show, onOtherTabSave } from './ui.js';
 import { TEMPLATES, arrange, isPaid, showsPhoto, ON_LINE } from './templates.js';
 import { startWizard } from './wizard.js';
-import { isPremium, premiumHtml } from './premium.js';
-import './premium.css';
+import { isPremium } from './premiumMeta.js';
+import { showPdf } from './pdfview.js';
+const pdfMod = () => import('./pdf.js'); // jsPDF loads only when needed
 
 let S = load();
 let undoS = null;
@@ -49,7 +50,6 @@ function groups() {
 /* ---------- preview ---------- */
 /** Resume HTML for a template. Same order as the PDF: header, main column, then side column. */
 function resumeHtml(m, tpl) {
-  if (isPremium(tpl)) return premiumHtml(m, tpl);
   const secs = (list) => list.map((s) => `<section${tpl === 'timeline' && ON_LINE.has(s.t) ? ' class="tl"' : ''}><h4>${esc(s.t)}</h4>` + s.items.map((it) =>
     `<div class="it">${it.h ? `<div class="ht"><b>${esc(it.h)}</b>${it.r ? `<span>${esc(it.r)}</span>` : ''}</div>` : ''}${it.sub ? `<div class="sb">${esc(it.sub)}</div>` : ''}${it.text ? `<p>${it.lab ? `<b>${esc(it.lab)}:</b> ` : ''}${esc(it.text)}</p>` : ''}${it.b?.length ? `<ul>${it.b.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>`).join('') + '</section>').join('');
   const nm = m.name || 'Your name';
@@ -73,15 +73,48 @@ function resumeHtml(m, tpl) {
   return head + (side.length ? `<div class="cols"><div class="mainc">${secs(main)}</div><aside class="sidec">${secs(side)}</aside></div>` : secs(main));
 }
 
+/* Premium templates preview as the real PDF (drawn by pdf.js), a moment after typing stops. */
+let pvTimer = 0, thTimer = 0, pvRun = 0;
+function premiumPreview(m) {
+  clearTimeout(pvTimer);
+  const run = ++pvRun, tpl = S.tpl;
+  pvTimer = setTimeout(async () => {
+    const box = document.createElement('div');
+    const { makePdf } = await pdfMod();
+    showPdf(box, makePdf(m, { template: tpl }), { width: $('#paper').clientWidth })
+      .then(() => { if (run === pvRun && S.tpl === tpl) $('#paper').replaceChildren(...box.children); })
+      .catch((e) => { console.error(e); if (run === pvRun) $('#paper').innerHTML = '<p class="empty" style="padding:20px">The preview could not be drawn. Your PDF download still works.</p>'; });
+  }, $('#paper').querySelector('canvas') ? 250 : 0);
+}
+function premiumThumbs(m) {
+  clearTimeout(thTimer);
+  thTimer = setTimeout(async () => {
+    if (document.querySelector('.wstep[data-step="template"]')?.hidden) return;
+    const { makePdf } = await pdfMod();
+    for (const t of TEMPLATES.filter((x) => isPremium(x.id))) {
+      const mini = document.querySelector(`[data-tpl="${t.id}"] .mini .paper`);
+      if (!mini) continue;
+      try { await showPdf(mini, makePdf(m, { template: t.id }), { pages: 1, width: 180 }); } catch { /* keep the old one */ }
+    }
+  }, 700);
+}
+
 function preview(m) {
   const paper = $('#paper');
-  paper.className = 'paper t-' + S.tpl + (isPremium(S.tpl) ? ' pz' : '');
-  paper.innerHTML = resumeHtml(m, S.tpl);
+  if (isPremium(S.tpl)) {
+    if (!paper.classList.contains('pdfv')) { paper.className = 'paper pdfv'; paper.innerHTML = '<p class="empty" style="padding:20px">Drawing your PDF…</p>'; }
+    premiumPreview(m);
+  } else {
+    pvRun++;
+    paper.className = 'paper t-' + S.tpl;
+    paper.innerHTML = resumeHtml(m, S.tpl);
+  }
   // Thumbnails show the person's own resume in every template.
   for (const t of TEMPLATES) {
     const mini = document.querySelector(`[data-tpl="${t.id}"] .mini .paper`);
-    if (mini) mini.innerHTML = resumeHtml(m, t.id);
+    if (mini && !isPremium(t.id)) mini.innerHTML = resumeHtml(m, t.id);
   }
+  premiumThumbs(m);
 }
 
 function drawHealth(m) {
@@ -260,6 +293,8 @@ $('.tgrid').addEventListener('keydown', (e) => {
   const next = bs[(bs.indexOf(document.activeElement) + d + bs.length) % bs.length];
   next.focus(); next.click();
 });
+// Premium thumbnails are drawn when the template step comes into view.
+addEventListener('hashchange', () => premiumThumbs(model(S)));
 /* Scale the thumbnails to their box. */
 const fitMini = () => document.querySelectorAll('.mini').forEach((x) => x.style.setProperty('--k', x.clientWidth / 520));
 new ResizeObserver(fitMini).observe($('.tgrid'));

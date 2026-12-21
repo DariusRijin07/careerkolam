@@ -7,7 +7,7 @@ import { genSum } from '../src/summary.js';
 import { makePdf, clean, fileName } from '../src/pdf.js';
 import { clone } from '../src/utils.js';
 import { TEMPLATES, TEMPLATE_IDS, arrange, isPaid, showsPhoto } from '../src/templates.js';
-import { PREMIUM_IDS, premiumHtml, chipsOf, initials, kind } from '../src/premium.js';
+import { PREMIUM_IDS, chipsOf, initials, kind, hrefOf, urlIn, highlights, gaugeOf, qrTarget } from '../src/premium.js';
 
 const withJd = (jd, base = SAMPLE) => ({ ...clone(base), jd });
 
@@ -218,7 +218,7 @@ describe('templates', () => {
     expect(PREMIUM_IDS).toHaveLength(10);
     expect(TEMPLATES.filter((t) => !isPaid(t.id)).map((t) => t.id)).toEqual(free);
     expect(PREMIUM_IDS.every(isPaid)).toBe(true);
-    expect(TEMPLATES.filter((t) => showsPhoto(t.id)).map((t) => t.id)).toEqual(['navy', 'band', 'aurora', 'graphite', 'emerald', 'sunrise']);
+    expect(TEMPLATES.filter((t) => showsPhoto(t.id)).map((t) => t.id)).toEqual(['navy', 'band', 'spotlight', 'dashboard', 'bento', 'vertical', 'midnight']);
   });
 
   it('puts the same sections in the dark side column of Navy column', () => {
@@ -266,16 +266,16 @@ describe('pdf', () => {
     const pos = (raw, t) => raw.indexOf(`(${t})`);
     for (const id of TEMPLATE_IDS) {
       const raw = makePdf(m, { template: id }).output();
-      const H = (t) => (['minimal', 'editorial', 'ivory', 'monogram'].includes(id) ? t : t.toUpperCase());
-      // Editorial and Sunrise write the surname as its own piece of text, in another colour
-      const nm = id === 'editorial' || id === 'sunrise' ? 'Raman' : 'Priya Raman';
+      const H = (t) => (['minimal', 'editorial', 'ivory'].includes(id) ? t : t.toUpperCase());
+      // Editorial writes the surname as its own piece of text, in italics
+      const nm = id === 'editorial' ? 'Raman' : 'Priya Raman';
       expect(pos(raw, nm), id).toBeGreaterThan(0);
       expect(pos(raw, nm), id).toBeLessThan(pos(raw, H('Summary')));
       expect(pos(raw, H('Summary')), id).toBeLessThan(pos(raw, H('Education')));
       expect(pos(raw, H('Education')), id).toBeLessThan(pos(raw, H('Projects')));
     }
     // Two-column premium designs: skills and extras come after all the main content
-    for (const id of ['graphite', 'emerald']) {
+    for (const id of ['dashboard']) {
       const raw = makePdf(m, { template: id }).output();
       expect(pos(raw, 'ACHIEVEMENTS AND ACTIVITIES'), id).toBeLessThan(pos(raw, 'SKILLS'));
       expect(pos(raw, 'priya.raman@example.com'), id).toBeGreaterThan(pos(raw, 'PROJECTS'));
@@ -304,10 +304,10 @@ describe('pdf', () => {
     const S = { ...clone(SAMPLE), photo: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAoACgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwC5RRRXjH0oUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFAH/2Q==' };
     const m = model(S);
     expect(m.photo).toMatch(/^data:image\/jpeg/);
-    for (const id of ['navy', 'band', 'aurora', 'graphite', 'emerald', 'sunrise']) {
+    for (const id of ['navy', 'band', 'spotlight', 'dashboard', 'bento', 'vertical', 'midnight']) {
       const raw = makePdf(m, { template: id }).output();
       expect(raw, id).toContain('/Subtype /Image');
-      expect(raw.indexOf(id === 'sunrise' ? '(Raman)' : '(Priya Raman)'), id).toBeGreaterThan(0);
+      expect(raw.indexOf('(Priya Raman)'), id).toBeGreaterThan(0);
     }
     expect(makePdf(m, { template: 'classic' }).output()).not.toContain('/Subtype /Image');
     // A broken photo is skipped, not fatal
@@ -568,19 +568,35 @@ describe('premium templates', () => {
   });
 
   it('keeps every skill as real text, one chip each', () => {
-    const raw = makePdf(model(clone(SAMPLE)), { template: 'aurora' }).output();
+    const raw = makePdf(model(clone(SAMPLE)), { template: 'spotlight' }).output();
     for (const s of ['(Python)', '(Power BI)', '(Scikit-learn)', '(Problem solving)']) expect(raw).toContain(s);
     expect(chipsOf('Python, SQL; Excel | Git')).toEqual(['Python', 'SQL', 'Excel', 'Git']);
   });
 
-  it('makes a preview with the same sections, escaped', () => {
-    const m = model({ ...clone(SAMPLE), p: { ...SAMPLE.p, name: '<b>Anu</b> K' } });
-    for (const id of PREMIUM_IDS) {
-      const h = premiumHtml(m, id);
-      expect(h, id).toContain('&lt;b&gt;Anu&lt;/b&gt;');
-      expect(h, id).not.toContain('<b>Anu</b>');
-      for (const t of ['Summary', 'Education', 'Projects', 'Skills']) expect(h, id).toContain(`<span>${t}</span>`);
-    }
+  it('makes contact details, project links and the QR code clickable', () => {
+    const raw = makePdf(model(clone(SAMPLE)), { template: 'spotlight' }).output();
+    expect(raw).toContain('/URI (mailto:priya.raman@example.com)');
+    expect(raw).toContain('/URI (tel:+915555501234)');
+    expect(raw).toContain('/URI (https://linkedin.com/in/priya-raman-sample)');
+    expect(raw).toContain('/URI (https://github.com/priya-sample/retail-dashboard)');
+    expect(hrefOf('Chennai')).toBe('');
+    expect(urlIn('Python, SQL · github.com/a/b')).toBe('https://github.com/a/b');
+    expect(urlIn('Python, SQL')).toBe('');
+    expect(qrTarget(model(clone(SAMPLE))).label).toBe('LinkedIn');
+    expect(qrTarget(model({ ...clone(SAMPLE), p: { ...SAMPLE.p, link: '', web: '' } }))).toBe(null);
+  });
+
+  it('pulls the strongest numbers out of the points, and the CGPA', () => {
+    const m = model(clone(SAMPLE));
+    expect(highlights(m)).toEqual([
+      { value: '12,000', label: 'rows of store sales data' },
+      { value: '60%', label: 'of revenue' },
+      { value: '84%', label: 'accuracy' },
+    ]);
+    expect(gaugeOf(m)).toMatchObject({ value: '8.4', label: 'CGPA' });
+    expect(highlights(model({ ...clone(SAMPLE), proj: [], exp: [], ach: '' }))).toEqual([]);
+    const pct = model({ ...clone(SAMPLE), edu: [{ deg: 'B.Com', col: 'X College', yr: '2025', score: '78.5%' }] });
+    expect(gaugeOf(pct)).toMatchObject({ value: '78.5%', frac: 0.785 });
   });
 
   it('picks contact icons and initials', () => {
