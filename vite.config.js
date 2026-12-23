@@ -19,6 +19,7 @@ export default defineConfig({
         privacy: page('privacy/index.html'),
         terms: page('terms/index.html'),
         refunds: page('refunds/index.html'),
+        shipping: page('shipping/index.html'),
         contact: page('contact/index.html'),
         notFound: page('404.html'),
       },

@@ -13,6 +13,8 @@ export const PLANS = {
 const API = 'https://api.razorpay.com/v1';
 
 export const enabled = (env) => !!(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
+/** "test" for rzp_test_ keys (no real money moves), "live" for rzp_live_ keys. */
+export const mode = (env) => (String(env.RAZORPAY_KEY_ID || '').startsWith('rzp_live_') ? 'live' : 'test');
 export const onSale = (env) => String(env.PAID_PLANS || 'pro').split(',').map((s) => s.trim()).filter((p) => PLANS[p]);
 
 const enc = new TextEncoder();
@@ -87,7 +89,7 @@ export async function restorePayment(env, { paymentId }) {
   if (pay.status !== 'captured' || !pay.order_id) return json({ error: 'That payment is not complete.' }, 402);
   const order = await rzp(env, `/orders/${encodeURIComponent(pay.order_id)}`);
   const plan = order.notes?.plan;
-  if (!PLANS[plan] || order.status !== 'paid') return json({ error: 'That payment is not for CareerKolam.' }, 400);
+  if (!PLANS[plan] || order.status !== 'paid' || order.amount_paid < PLANS[plan].amount) return json({ error: 'That payment is not for CareerKolam.' }, 400);
   const paidAt = (pay.created_at || 0) * 1000;
   if (PLANS[plan].days && paidAt + PLANS[plan].days * 86400000 < Date.now()) return json({ error: 'That pass has ended.' }, 410);
   return json({ plan, token: await makeToken(env.RAZORPAY_KEY_SECRET, { plan, paymentId, paidAt }) });

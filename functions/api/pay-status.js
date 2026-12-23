@@ -1,3 +1,3 @@
-import { enabled, onSale, json } from '../../server/pay.js';
-// GET /api/pay-status: are payments set up, and which plans are on sale.
-export const onRequestGet = ({ env }) => json({ enabled: enabled(env), plans: enabled(env) ? onSale(env) : [] });
+import { enabled, onSale, mode, json } from '../../server/pay.js';
+// GET /api/pay-status: are payments set up, which plans are on sale, and test or live mode.
+export const onRequestGet = ({ env }) => json(enabled(env) ? { enabled: true, mode: mode(env), plans: onSale(env) } : { enabled: false, plans: [] });
