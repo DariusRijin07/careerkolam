@@ -91,6 +91,38 @@ export function gaugeOf(m) {
   return null;
 }
 
+/* ---------------------------------------------------------------- fonts */
+
+/** Font files each template uses (src/fonts, SIL Open Font License). */
+const SETS = { sans: ['Poppins-Regular', 'Poppins-SemiBold', 'Poppins-Bold', 'Poppins-Italic'], serif: ['DMSerifDisplay-Regular', 'DMSerifDisplay-Italic'], mono: ['SpaceMono-Regular', 'SpaceMono-Bold'] };
+const USES = { ivory: ['sans', 'serif'], consultant: ['sans', 'serif'], midnight: ['sans', 'serif'], terminal: ['sans', 'mono'] };
+export const fontsFor = (id) => (USES[id] || ['sans']).flatMap((s) => SETS[s]);
+const FONTDATA = {};
+const bin = (buf) => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return s; };
+/**
+ * Load the fonts a template needs. read(name) returns the .ttf as an ArrayBuffer.
+ * Without them the PDF still works, in the built-in Helvetica, Times and Courier.
+ */
+export async function loadPremiumFonts(id, read) {
+  await Promise.all(fontsFor(id).filter((f) => !FONTDATA[f]).map(async (f) => { FONTDATA[f] = bin(await read(f)); }));
+}
+/** Register the loaded fonts in a document and return the family names to use. */
+function useFonts(doc) {
+  const add = (file, fam, style) => { doc.addFileToVFS(file + '.ttf', FONTDATA[file]); doc.addFont(file + '.ttf', fam, style); };
+  const out = { SANS: 'helvetica', HEAVY: 'helvetica', SERIF: 'times', MONO: 'courier' };
+  if (FONTDATA['Poppins-Regular'] && FONTDATA['Poppins-SemiBold'] && FONTDATA['Poppins-Bold'] && FONTDATA['Poppins-Italic']) {
+    add('Poppins-Regular', 'Poppins', 'normal'); add('Poppins-SemiBold', 'Poppins', 'bold'); add('Poppins-Italic', 'Poppins', 'italic'); add('Poppins-SemiBold', 'Poppins', 'bolditalic');
+    add('Poppins-Bold', 'PoppinsHeavy', 'bold'); add('Poppins-Bold', 'PoppinsHeavy', 'normal');
+    out.SANS = 'Poppins'; out.HEAVY = 'PoppinsHeavy';
+  }
+  if (FONTDATA['DMSerifDisplay-Regular'] && FONTDATA['DMSerifDisplay-Italic']) {
+    ['normal', 'bold'].forEach((st) => add('DMSerifDisplay-Regular', 'DMSerif', st)); ['italic', 'bolditalic'].forEach((st) => add('DMSerifDisplay-Italic', 'DMSerif', st));
+    out.SERIF = 'DMSerif';
+  }
+  if (FONTDATA['SpaceMono-Regular'] && FONTDATA['SpaceMono-Bold']) { add('SpaceMono-Regular', 'SpaceMono', 'normal'); add('SpaceMono-Bold', 'SpaceMono', 'bold'); out.MONO = 'SpaceMono'; }
+  return out;
+}
+
 /* ---------------------------------------------------------------- colour */
 
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -119,7 +151,8 @@ function draw(m, id, k) {
   const W = real.internal.pageSize.getWidth(), PH = real.internal.pageSize.getHeight();
   let H = PH;
   const M = 38;
-  let F = 'helvetica', FH = 'helvetica';
+  const { SANS, HEAVY, SERIF, MONO } = useFonts(real);
+  let F = SANS, FH = HEAVY;
   /* palette of the column being written */
   let pal = { ink: '#2b2a33', soft: '#646270', strong: '#17161d', head: '#17161d', accent: '#333333', rule: '#dddddd', bullet: '#333333', date: '#646270', chip: '#f1f1f4', chipLine: null, chipInk: '#2b2a33', link: null };
 
@@ -158,7 +191,7 @@ function draw(m, id, k) {
     return size;
   };
   const caps = (t) => clean(t).toUpperCase();
-  const tracked = (t, x, y, { size, c, cs = 0.9, style = 'bold', f = 'helvetica', align = 'left' }) => {
+  const tracked = (t, x, y, { size, c, cs = 0.9, style = 'bold', f = SANS, align = 'left' }) => {
     font(f, style, size); ink(c); d.text(clean(t), x, y, { charSpace: cs, align });
     return d.getTextWidth(clean(t)) + cs * clean(t).length;
   };
@@ -225,8 +258,10 @@ function draw(m, id, k) {
   /** Contact as a list, one per line (side columns). */
   function contactList(c, ic) {
     for (const t0 of m.contact) {
-      const t = clean(t0), size = t.length > 28 ? 8.2 : 8.8;
+      const t = clean(t0);
+      let size = 8.8;
       font(F, 'normal', size);
+      while (size > 7 && d.getTextWidth(t) > col.w - 15) font(F, 'normal', (size -= 0.2));
       const ls = d.splitTextToSize(t, col.w - 15);
       need(ls.length * size * k * 1.35 + 4);
       icon(kind(t0), col.x, col.y + size * k * 0.6, 9, ic);
@@ -257,7 +292,7 @@ function draw(m, id, k) {
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d.rect(x + pad + c * cell, y + pad + r * cell, cell + 0.05, cell + 0.05, 'F');
     link(x, y, size, size, tg.url);
     if (!caption) return size;
-    d.setFont('helvetica', 'bold'); d.setFontSize(6.6); ink(capColor);
+    d.setFont(SANS, 'bold'); d.setFontSize(6.6); ink(capColor);
     d.text('Scan: ' + tg.label, x + size / 2, y + size + 8, { align: 'center', charSpace: 0.3 });
     return size + 10;
   }
@@ -270,7 +305,7 @@ function draw(m, id, k) {
     stroke(bar, w); d.setLineCap('round');
     d.lines(pts.slice(1).map((p, i) => [p[0] - pts[i][0], p[1] - pts[i][1]]), pts[0][0], pts[0][1], [1, 1], 'S', false);
     d.setLineCap('butt');
-    d.setFont('helvetica', 'bold'); d.setFontSize(r * 0.62); ink(val); d.text(clean(g.value), cx, cy + r * 0.12, { align: 'center' });
+    d.setFont(SANS, 'bold'); d.setFontSize(r * 0.62); ink(val); d.text(clean(g.value), cx, cy + r * 0.12, { align: 'center' });
     d.setFontSize(Math.max(5.6, r * 0.27)); ink(lab); d.text(g.label, cx, cy + r * 0.5, { align: 'center', charSpace: 0.4 });
   }
   function kolam(x0, y0, n, s, dir, dot, line) {
@@ -293,7 +328,7 @@ function draw(m, id, k) {
   const narrow = () => col.w < 230;
   function chips(list, x0 = col.x) {
     const size = 8.5, h = 14 * k, pad = 6.5, gap = 3.6 * k;
-    font(F === 'times' ? 'helvetica' : F, 'normal', size);
+    font(SANS, 'normal', size);
     let x = x0;
     need(h + 3);
     for (const c0 of list) {
@@ -302,7 +337,7 @@ function draw(m, id, k) {
       const r = opt.chipRadius ?? h / 2;
       if (pal.chip) { fill(pal.chip); d.roundedRect(x, col.y, w, h, r, r, 'F'); }
       if (pal.chipLine) { stroke(pal.chipLine, 0.6); d.roundedRect(x, col.y, w, h, r, r, 'S'); }
-      font(F === 'times' ? 'helvetica' : F, 'normal', size); ink(pal.chipInk);
+      font(SANS, 'normal', size); ink(pal.chipInk);
       d.text(w < col.w ? t : d.splitTextToSize(t, w - pad * 2)[0], x + pad, col.y + h / 2 + size * k * 0.34);
       x += w + gap;
     }
@@ -316,7 +351,7 @@ function draw(m, id, k) {
         let rw = 0;
         if (it.r) { font(F, ds, 8.7); rw = d.getTextWidth(clean(it.r)) + 14; }
         const y0 = col.y, w0 = col.w, p0 = col.page;
-        col.w -= rw; put(it.h, { size: F === 'times' ? 11 : 10.3, style: 'bold', c: pal.strong }); col.w = w0;
+        col.w -= rw; put(it.h, { size: 10.3, style: 'bold', c: pal.strong }); col.w = w0;
         if (it.r) {
           d.setPage(p0); font(F, ds, 8.7); ink(pal.date); const t = clean(it.r);
           if (opt.datePill) { const tw = d.getTextWidth(t); fill(opt.datePill); d.roundedRect(col.x + col.w - tw - 10, y0 - 0.5, tw + 10, 12.5 * k, 6 * k, 6 * k, 'F'); d.text(t, col.x + col.w - 5, y0 + 9 * k, { align: 'right' }); } else d.text(t, col.x + col.w, y0 + 9.4 * k, { align: 'right' });
@@ -324,7 +359,7 @@ function draw(m, id, k) {
         }
       }
     }
-    if (it.sub) put(it.sub, { size: 9, c: pal.soft, style: F === 'times' ? 'italic' : 'normal', url: urlIn(it.sub) });
+    if (it.sub) put(it.sub, { size: 9, c: pal.soft, style: opt.italicSub ? 'italic' : 'normal', url: urlIn(it.sub) });
     if (it.text) {
       if (sec.t === 'Skills' && opt.chips) {
         if (it.lab && narrow()) { put(it.lab.toUpperCase(), { size: 7.6, style: 'bold', c: pal.soft, cs: 0.6 }); col.y += 2; chips(chipsOf(it.text)); } else if (it.lab) {
@@ -378,7 +413,7 @@ function draw(m, id, k) {
   /** Run fn on a tall scratch page and return the height it used (for cards drawn behind text). */
   function measure(fn, w) {
     const save = { d, H, ...col }, savedOn = onPage;
-    d = new jsPDF({ unit: 'pt', format: [W, 4000] }); H = 4000; onPage = () => {};
+    d = new jsPDF({ unit: 'pt', format: [W, 4000] }); useFonts(d); H = 4000; onPage = () => {};
     Object.assign(col, { y: 0, page: 1, top: 0, bottom: 4000, w: w ?? col.w });
     fn();
     const h = col.y;
@@ -439,8 +474,8 @@ function draw(m, id, k) {
           const x = M + i * (cw + gap);
           fill('#f6f3fc'); d.roundedRect(x, col.y, cw, ch, 6, 6, 'F');
           gradRect(x, col.y, 4, ch, G, true);
-          font('helvetica', 'bold', 20); ink(G[i % 3]); d.text(clean(s.value), x + 14, col.y + 23);
-          font('helvetica', 'normal', 8.4); ink('#4a4760'); d.text(d.splitTextToSize(clean(s.label), cw - 22).slice(0, 2), x + 14, col.y + 35);
+          font(SANS, 'bold', 20); ink(G[i % 3]); d.text(clean(s.value), x + 14, col.y + 23);
+          font(SANS, 'normal', 8.4); ink('#4a4760'); d.text(d.splitTextToSize(clean(s.label), cw - 22).slice(0, 2), x + 14, col.y + 35);
         });
         col.y += ch + 4;
       }
@@ -468,7 +503,7 @@ function draw(m, id, k) {
       const nl = (font(FH, 'bold', 24), d.splitTextToSize(clean(name), sw));
       ink('#ffffff'); nl.slice(0, 2).forEach((l, i) => d.text(l, SW / 2, y + 20 + i * 26 * k, { align: 'center' }));
       y += 20 + (Math.min(2, nl.length) - 1) * 26 * k + 8;
-      if (m.role) { font('helvetica', 'bold', 9.4); ink(A); d.splitTextToSize(caps(m.role), sw).forEach((l) => { d.text(l, SW / 2, y + 9, { align: 'center', charSpace: 0.8 }); y += 12; }); }
+      if (m.role) { font(SANS, 'bold', 9.4); ink(A); d.splitTextToSize(caps(m.role), sw).forEach((l) => { d.text(l, SW / 2, y + 9, { align: 'center', charSpace: 0.8 }); y += 12; }); }
       const sideTop = y + 8;
       // main column
       pal = main; Object.assign(col, { x: SW + 26, w: W - SW - 26 - M, y: M - 4 });
@@ -477,11 +512,26 @@ function draw(m, id, k) {
       const head = (t) => {
         need(26); n++;
         fill('#1f232b'); d.roundedRect(col.x, col.y, 22, 18, 3, 3, 'F');
-        font('helvetica', 'bold', 9.5); ink(A); d.text(String(n).padStart(2, '0'), col.x + 11, col.y + 12.4, { align: 'center' });
+        font(SANS, 'bold', 9.5); ink(A); d.text(String(n).padStart(2, '0'), col.x + 11, col.y + 12.4, { align: 'center' });
         tracked(caps(t), col.x + 30, col.y + 12.6, { size: 10.6, c: pal.head, cs: 0.8 });
         col.y += 26;
       };
-      m.secs.filter((s) => !PSIDE.has(s.t)).forEach((s) => section(s, head));
+      const mainSecs = m.secs.filter((s) => !PSIDE.has(s.t));
+      mainSecs.forEach((s, i) => {
+        section(s, head);
+        if (i === 0 && s.t === 'Summary' && hl.length >= 2) {
+          // the person's best numbers, as dark tiles
+          const gap = 8, cw = (col.w - gap * (hl.length - 1)) / hl.length, ch = 44;
+          need(ch + 6); col.y += 4;
+          hl.forEach((h2, j) => {
+            const x = col.x + j * (cw + gap);
+            fill('#1f232b'); d.roundedRect(x, col.y, cw, ch, 5, 5, 'F'); fill(A); d.rect(x, col.y + ch - 3, cw, 3, 'F');
+            font(HEAVY, 'bold', 16); ink(A); d.text(clean(h2.value), x + 10, col.y + 20);
+            font(SANS, 'normal', 7.6); ink('#e7e9ed'); d.text(d.splitTextToSize(clean(h2.label), cw - 18).slice(0, 2), x + 10, col.y + 31);
+          });
+          col.y += ch + 2;
+        }
+      });
       const lastMain = col.page;
       // the panel
       pal = side; d.setPage(1); Object.assign(col, { x: sx, w: sw, y: sideTop, page: 1, top: M, bottom: PH - M });
@@ -489,7 +539,7 @@ function draw(m, id, k) {
       if (g) {
         need(80);
         gauge(col.x + 30, col.y + 32, 26, g, { track: '#3a3f49', bar: A, val: '#ffffff', lab: '#a7adb8', w: 5 });
-        font('helvetica', 'normal', 8.2); ink('#c9ced8');
+        font(SANS, 'normal', 8.2); ink('#c9ced8');
         const ed = m.secs.find((s) => s.t === 'Education').items[0];
         d.text(d.splitTextToSize(clean(ed.h), col.w - 70).slice(0, 3), col.x + 68, col.y + 24);
         col.y += 72;
@@ -567,7 +617,7 @@ function draw(m, id, k) {
       opt.timeline = true; opt.line = '#c9b5d6'; opt.dotFill = '#ffffff';
       const r = 30;
       fill(A); d.circle(M + r, M + r, r, 'F'); stroke('#ffffff', 0.8); d.circle(M + r, M + r, r - 4, 'S');
-      font('times', 'bold', 22); ink('#ffffff'); d.text(initials(name), M + r, M + r + 7.6, { align: 'center' });
+      font(SERIF, 'bold', 22); ink('#ffffff'); d.text(initials(name), M + r, M + r + 7.6, { align: 'center' });
       const x = M + 2 * r + 16, w = W - M - x;
       fitLine(name, x, M + 24, w, { size: 28, c: '#2a1a38' });
       if (m.role) tracked(caps(m.role), x, M + 41, { size: 10, c: B });
@@ -584,8 +634,8 @@ function draw(m, id, k) {
         list.forEach((tl, i) => {
           const tx = M + i * (tw2 + gap);
           fill(TILE); d.roundedRect(tx, col.y, tw2, th, 6, 6, 'F');
-          if (tl.g) { gauge(tx + 30, col.y + th / 2, 20, tl.g, { track: '#e3d9ea', bar: B, val: A, lab: pal.soft, w: 4.5 }); font('helvetica', 'bold', 8.4); ink(A); d.text('Education', tx + 58, col.y + 26); font('helvetica', 'normal', 7.8); ink(pal.soft); d.text(d.splitTextToSize(clean(m.secs.find((s) => s.t === 'Education').items[0].h), tw2 - 64).slice(0, 2), tx + 58, col.y + 37); }
-          else { secIcon(tl.t, tx + 12, col.y + 12, 13, B); font('helvetica', 'bold', 24); ink(A); d.text(String(tl.n), tx + 12, col.y + 48); font('helvetica', 'bold', 8.4); ink(pal.soft); d.text(tl.l, tx + 34, col.y + 23); }
+          if (tl.g) { gauge(tx + 30, col.y + th / 2, 20, tl.g, { track: '#e3d9ea', bar: B, val: A, lab: pal.soft, w: 4.5 }); font(SANS, 'bold', 9); ink(A); d.text('Education', tx + 58, col.y + 25); font(SANS, 'normal', 7.6); ink(pal.soft); d.text(d.splitTextToSize(clean(m.secs.find((s) => s.t === 'Education').items[0].h), tw2 - 64).slice(0, 2), tx + 58, col.y + 35); }
+          else { secIcon(tl.t, tx + 12, col.y + 12, 13, B); font(HEAVY, 'bold', 24); ink(A); d.text(String(tl.n), tx + 12, col.y + 49); font(SANS, 'bold', 9); ink(pal.soft); d.text(tl.l, tx + 32, col.y + 22); }
         });
         col.y += th + 2;
       }
@@ -615,15 +665,15 @@ function draw(m, id, k) {
       Object.assign(col, { x: GX, w: W - M - GX, y: M + 14 });
       contTop = M;
       const hasQr = !!qrTarget(m), tw = col.w - (hasQr ? 80 : 0);
-      fitLine(name, col.x, col.y + 22, tw, { size: 28, f: 'courier', c: '#111827' });
+      fitLine(name, col.x, col.y + 22, tw, { size: 28, f: MONO, c: '#111827' });
       col.y += 30;
-      if (m.role) { font('courier', 'bold', 11); ink(STR); d.text(clean(m.role), col.x, col.y + 10); col.y += 18; }
+      if (m.role) { font(MONO, 'bold', 11); ink(STR); d.text(clean(m.role), col.x, col.y + 10); col.y += 18; }
       if (m.contact.length) col.y = drawRows(rows(m.contact, 8.6, tw), col.x, col.y + 8, tw, { size: 8.6, c: '#374151', ic: FN }) - 2;
       if (hasQr) qr(W - M - 64, M + 4, 62, { dark: '#111827', light: '#ffffff', capColor: '#5a6378' });
       col.y = Math.max(col.y, hasQr ? M + 82 : 0) + 4;
       const head = (t) => {
         need(24);
-        font('courier', 'bold', 11.5); ink('#9aa5b8'); d.text('##', col.x, col.y + 12);
+        font(MONO, 'bold', 11.5); ink('#9aa5b8'); d.text('##', col.x, col.y + 12);
         ink(KEY); d.text(caps(t), col.x + d.getTextWidth('## '), col.y + 12);
         col.y += 17; stroke(pal.rule, 0.7); d.setLineDashPattern([2, 2], 0); d.line(col.x, col.y, col.x + col.w, col.y); d.setLineDashPattern([], 0); col.y += 6;
       };
@@ -633,6 +683,7 @@ function draw(m, id, k) {
     /* 7. Midnight: dark page, gold, QR, timeline */
     midnight() {
       const BG = '#0d1424', GOLD = '#e3bf5c', CARD = '#152036';
+      FH = SERIF;
       onPage = () => { fill(BG); d.rect(0, 0, W, PH, 'F'); fill(GOLD); d.rect(0, 0, W, 3, 'F'); };
       onPage(1);
       pal = { ...pal, ink: '#d9dee8', soft: '#9aa6bb', strong: '#ffffff', head: GOLD, rule: '#2a3550', bullet: GOLD, date: GOLD, chip: CARD, chipLine: '#3a4a6e', chipInk: '#e8ecf4' };
@@ -641,7 +692,7 @@ function draw(m, id, k) {
       let x = M;
       if (hasPh && photo(M + 40, M + 40, 38, GOLD)) x = M + 96;
       const tw = W - M - x - (hasQr ? 80 : 0);
-      fitLine(name, x, M + 30, tw, { size: 30, c: '#ffffff' });
+      fitLine(name, x, M + 30, tw, { size: 34, c: '#ffffff' });
       let y = M + 30;
       if (m.role) { tracked(caps(m.role), x, y + 19, { size: 10.5, c: GOLD, cs: 1.4 }); y += 19; }
       if (m.contact.length) y = drawRows(rows(m.contact, 8.6, tw), x, y + 19, tw, { size: 8.6, c: '#c4ccda', ic: GOLD });
@@ -660,11 +711,12 @@ function draw(m, id, k) {
     /* 8. Consultant: Key results box, headings in a left margin */
     consultant() {
       const A = '#9e2235', GW = 108;
+      FH = SERIF;
       pal = { ...pal, ink: '#2a2a30', soft: '#66646c', strong: '#16161a', head: A, rule: '#d9d4d5', bullet: A, date: '#66646c' };
       opt.bullet = 'dash'; opt.chips = false;
       fill(A); d.rect(0, 0, W, 5, 'F');
       onPage = (p) => { if (p > 1) { fill(A); d.rect(0, 0, W, 5, 'F'); stroke(pal.rule, 0.6); d.line(M + GW + 6, M - 6, M + GW + 6, PH - M + 6); } };
-      fitLine(name, M, M + 26, (W - 2 * M) * 0.6, { size: 30, c: '#16161a' });
+      fitLine(name, M, M + 28, (W - 2 * M) * 0.6, { size: 34, c: '#16161a' });
       let y = M + 36;
       if (m.role) { tracked(caps(m.role), M, y + 9, { size: 10.5, c: A }); y += 16; }
       let cy = M + 6;
@@ -684,8 +736,8 @@ function draw(m, id, k) {
         tracked('KEY RESULTS', bx + 14, col.y + 14, { size: 8.8, c: A, cs: 1 });
         hl.forEach((s, i) => {
           const yy = col.y + 28 + i * lh;
-          font('helvetica', 'bold', 10); ink(A); d.text(clean(s.value), bx + 128, yy, { align: 'right' });
-          font('helvetica', 'normal', 9.4); ink(pal.ink); d.text(clean(s.label), bx + 136, yy);
+          font(SANS, 'bold', 10); ink(A); d.text(clean(s.value), bx + 128, yy, { align: 'right' });
+          font(SANS, 'normal', 9.4); ink(pal.ink); d.text(clean(s.label), bx + 136, yy);
         });
         col.y += bh + 6;
       }
@@ -728,7 +780,7 @@ function draw(m, id, k) {
       col.y += 12;
       const head = (t) => {
         need(24);
-        font('helvetica', 'bold', 9.6); const tt = caps(t); const tw2 = d.getTextWidth(tt) + tt.length * 0.6;
+        font(SANS, 'bold', 9.6); const tt = caps(t); const tw2 = d.getTextWidth(tt) + tt.length * 0.6;
         fill(MAG); d.roundedRect(col.x, col.y, tw2 + 20, 16, 8, 8, 'F');
         fill(SAF); d.circle(col.x + 9, col.y + 8, 2, 'F');
         ink('#ffffff'); d.text(tt, col.x + 15, col.y + 11.3, { charSpace: 0.6 });
@@ -740,7 +792,7 @@ function draw(m, id, k) {
 
     /* 10. Ivory: serif, flourish, short sections side by side */
     ivory() {
-      F = 'times'; FH = 'times';
+      FH = SERIF; opt.italicSub = true;
       const GOLD = '#b8955a';
       onPage = () => { fill('#fbf7ef'); d.rect(0, 0, W, PH, 'F'); stroke('#d9c49a', 0.6); d.rect(16, 16, W - 32, PH - 32, 'S'); d.setLineWidth(0.3); d.rect(19, 19, W - 38, PH - 38, 'S'); };
       onPage(1);
@@ -762,7 +814,7 @@ function draw(m, id, k) {
       col.y += 8; stroke('#c9ab72', 1.4); d.line(col.x, col.y, col.x + col.w, col.y); col.y += 2.6; d.setLineWidth(0.5); d.line(col.x, col.y, col.x + col.w, col.y); col.y += 4;
       const head = (t) => {
         need(24);
-        font('times', 'bold', 13.5); ink(pal.head); const tt = clean(t), tw = d.getTextWidth(tt);
+        font(SERIF, 'bold', 13.5); ink(pal.head); const tt = clean(t), tw = d.getTextWidth(tt);
         const c2 = col.x + col.w / 2; d.text(tt, c2, col.y + 12, { align: 'center' });
         stroke('#c9ab72', 0.6); d.line(col.x, col.y + 8, c2 - tw / 2 - 12, col.y + 8); d.line(c2 + tw / 2 + 12, col.y + 8, col.x + col.w, col.y + 8);
         fill(GOLD); diamond(c2 - tw / 2 - 8, col.y + 8, 2.2); diamond(c2 + tw / 2 + 8, col.y + 8, 2.2);
