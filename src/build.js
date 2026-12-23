@@ -13,7 +13,12 @@ import { TEMPLATES, arrange, isPaid, showsPhoto, ON_LINE } from './templates.js'
 import { startWizard } from './wizard.js';
 import { isPremium } from './premiumMeta.js';
 import { showPdf } from './pdfview.js';
-const pdfMod = () => import('./pdf.js'); // jsPDF loads only when needed
+// jsPDF and the premium fonts load only when needed
+const pdfMod = async (tpl) => {
+  const [p, f] = await Promise.all([import('./pdf.js'), import('./pdffonts.js')]);
+  if (tpl) await f.prepFonts(tpl);
+  return p;
+};
 
 let S = load();
 let undoS = null;
@@ -80,7 +85,7 @@ function premiumPreview(m) {
   const run = ++pvRun, tpl = S.tpl;
   pvTimer = setTimeout(async () => {
     const box = document.createElement('div');
-    const { makePdf } = await pdfMod();
+    const { makePdf } = await pdfMod(tpl);
     showPdf(box, makePdf(m, { template: tpl }), { width: $('#paper').clientWidth })
       .then(() => { if (run === pvRun && S.tpl === tpl) $('#paper').replaceChildren(...box.children); })
       .catch((e) => { console.error(e); if (run === pvRun) $('#paper').innerHTML = '<p class="empty" style="padding:20px">The preview could not be drawn. Your PDF download still works.</p>'; });
@@ -94,6 +99,7 @@ function premiumThumbs(m) {
     for (const t of TEMPLATES.filter((x) => isPremium(x.id))) {
       const mini = document.querySelector(`[data-tpl="${t.id}"] .mini .paper`);
       if (!mini) continue;
+      await (await import('./pdffonts.js')).prepFonts(t.id);
       try { await showPdf(mini, makePdf(m, { template: t.id }), { pages: 1, width: 180 }); } catch { /* keep the old one */ }
     }
   }, 700);
@@ -264,7 +270,7 @@ async function download(template) {
   const m = model(S);
   msg('#pmsg', 'Making your PDF…');
   try {
-    const { makePdf, fileName } = await import('./pdf.js'); // jsPDF loads only when needed
+    const { makePdf, fileName } = await pdfMod(template);
     const fn = fileName(m);
     const blob = makePdf(m, { template }).output('blob');
     const url = URL.createObjectURL(blob);

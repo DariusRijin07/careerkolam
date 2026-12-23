@@ -606,3 +606,23 @@ describe('premium templates', () => {
     expect(initials('')).toBe('CV');
   });
 });
+
+// Keep this last: once loaded, the fonts stay cached for every later PDF in this file.
+describe('premium fonts', () => {
+  it('embeds the designer fonts with a text map, and still fits one page', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const { loadPremiumFonts, fontsFor } = await import('../src/premium.js');
+    const read = async (f) => { const b = await readFile(new URL(`../src/fonts/${f}.ttf`, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+    expect(fontsFor('terminal')).toContain('SpaceMono-Bold');
+    expect(fontsFor('ivory')).toContain('DMSerifDisplay-Regular');
+    const m = model({ ...clone(SAMPLE), course: '', int: '' });
+    for (const id of PREMIUM_IDS) {
+      await loadPremiumFonts(id, read);
+      const d = makePdf(m, { template: id });
+      const raw = d.output();
+      expect(raw, id).toMatch(/\/BaseFont \/[A-Z]*\+?Poppins/);
+      expect(raw, id).toContain('/ToUnicode');
+      expect(d.getNumberOfPages(), id).toBe(1);
+    }
+  });
+});
