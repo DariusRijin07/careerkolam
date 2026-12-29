@@ -42,3 +42,7 @@
 .lorb svg{border-radius:50%}
 #paneLive{scroll-margin-top:72px}#lRun .qtop{margin-top:0}
 @media(max-width:640px){#paneLive{scroll-margin-top:100px}.lorb{width:88px;height:88px}.lorb svg{width:68px;height:68px}#lText{min-height:0;margin:10px auto 12px}.lmore{margin-top:4px}.lbar{gap:8px}.lbar .btn{padding:0 16px;font-size:15px}.lheard{min-height:92px;max-height:150px}}
+
+/* the AI interview pack */
+.loffer{margin:20px 0;padding:18px 20px;border-radius:20px;border:1.5px solid transparent;background:linear-gradient(var(--s1),var(--s1)) padding-box,var(--grad) border-box}
+.loffer h4{margin:2px 0 6px;font-size:21px;line-height:1.2;letter-spacing:-.02em}.loffer p{margin:0;color:var(--mu);font-size:15.5px;max-width:64ch}.loffer .kwh{color:var(--ac)}.loffer .row{margin-top:14px}.loffer .status:empty{display:none}

@@ -381,7 +381,9 @@ describe('payments (server)', () => {
     expect(onSale({ ...env, PAID_PLANS: 'pro, pass, junk' })).toEqual(['pro']); // nothing behind the pass yet
     const on = { ...env, PAID_PLANS: 'pro, pass, junk', ANTHROPIC_API_KEY: 'k', PRACTICE_KV: {} };
     expect(onSale(on)).toEqual(['pro']); // AI interviews still off
-    expect(onSale({ ...on, LIVE_AI: 'on' })).toEqual(['pro', 'pass']);
+    expect(onSale({ ...on, LIVE_AI: 'on', PAID_PLANS: 'pro,pass,pack' })).toEqual(['pro', 'pass', 'pack']);
+    expect(onSale({ ...on, LIVE_AI: undefined, PAID_PLANS: 'pro,pack' })).toEqual(['pro']);
+    expect(PLANS.pack).toMatchObject({ amount: 4900, days: 90 });
   });
 
   it('checks the Razorpay signature', async () => {
@@ -798,14 +800,14 @@ describe('live interview AI coach (server)', () => {
   it('gives each pass 5 AI interviews, counted only when used and returned if the review fails', async () => {
     const secret = 'shh', env = make({ LIVE_PER_DAY: undefined, RAZORPAY_KEY_SECRET: secret }), real = globalThis.fetch;
     const token = await makeToken(secret, { plan: 'pass', paymentId: 'pay_7' });
-    const left = async () => (await (await liveStatus(env, { token })).json()).left;
-    const open = async () => (await (await startLive(env, { ...qs, token }, req('1'))).json()).sid;
+    const left = async () => (await (await liveStatus(env, { tokens: [token] })).json()).left;
+    const open = async () => (await (await startLive(env, { ...qs, tokens: [token] }, req('1'))).json()).sid;
     const sent = []; let fail = false;
     globalThis.fetch = async (u, init) => { const b = JSON.parse(init.body); sent.push(b); if (fail) return new Response('{"type":"error","error":{"type":"invalid_request_error","message":"x"}}', { status: 400 }); return reply(b.max_tokens > 5000 ? { readiness: 50, summary: 's', areas: {}, strengths: [], focus: [], answers: [] } : { reply: 'r', follow_up: '' }); };
     try {
       await expect(startLive(env, qs, req('1'))).rejects.toThrow(/Job Hunt Pass/);
-      await expect(startLive(env, { ...qs, token: await makeToken(secret, { plan: 'pro', paymentId: 'pay_8' }) }, req('1'))).rejects.toThrow(/Job Hunt Pass/);
-      await expect(startLive({ ...env, RAZORPAY_KEY_SECRET: undefined }, { ...qs, token: await makeToken(undefined, { plan: 'pass', paymentId: 'pay_9' }) }, req('1'))).rejects.toThrow(/Job Hunt Pass/);
+      await expect(startLive(env, { ...qs, tokens: [await makeToken(secret, { plan: 'pro', paymentId: 'pay_8' })] }, req('1'))).rejects.toThrow(/Job Hunt Pass/);
+      await expect(startLive({ ...env, RAZORPAY_KEY_SECRET: undefined }, { ...qs, tokens: [await makeToken(undefined, { plan: 'pass', paymentId: 'pay_9' })] }, req('1'))).rejects.toThrow(/Job Hunt Pass/);
       await open(); expect(await left()).toBe(5);
       const sid = await open();
       await turnLive(env, { sid, i: 0, answer: 'a' }); await turnLive(env, { sid, i: 1, answer: 'b' });
@@ -818,6 +820,23 @@ describe('live interview AI coach (server)', () => {
       for (let n = 0; n < 4; n++) await turnLive(env, { sid: await open(), i: 0, answer: 'a' });
       expect(await left()).toBe(0);
       await expect(open()).rejects.toThrow(/all 5 AI interviews/);
+    } finally { globalThis.fetch = real; }
+  });
+
+  it('gives a pack 3 AI interviews and uses the plan that ends first', async () => {
+    const secret = 'shh', env = make({ LIVE_PER_DAY: undefined, RAZORPAY_KEY_SECRET: secret }), real = globalThis.fetch;
+    const pack = await makeToken(secret, { plan: 'pack', paymentId: 'pay_a' }), pass = await makeToken(secret, { plan: 'pass', paymentId: 'pay_b' });
+    const left = async (tokens) => { const s = await (await liveStatus(env, { tokens })).json(); return [s.left, s.cap]; };
+    const go = async (tokens) => { const { sid } = await (await startLive(env, { ...qs, tokens }, req('1'))).json(); await turnLive(env, { sid, i: 0, answer: 'a' }); };
+    globalThis.fetch = async () => reply({ reply: 'r', follow_up: '' });
+    try {
+      expect(await left([])).toEqual([null, 0]);
+      expect(await left([pack, pack, 'junk'])).toEqual([3, 3]); // the same payment counts once
+      expect(await left([pack, pass])).toEqual([8, 8]);
+      await go([pack, pass]); expect(await left([pack])).toEqual([3, 3]); expect(await left([pass])).toEqual([4, 5]);
+      for (let n = 0; n < 3; n++) await go([pack]);
+      await expect(go([pack])).rejects.toThrow(/all 3 AI interviews/);
+      await go([pack, pass]); expect(await left([pack, pass])).toEqual([3, 8]);
     } finally { globalThis.fetch = real; }
   });
 

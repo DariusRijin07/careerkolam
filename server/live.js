@@ -3,11 +3,13 @@
  * browser without it. With it on, Claude reads each answer, asks the follow-up and writes the review.
  *
  * Off unless the site owner sets LIVE_AI=on, because every interview costs API credit. Also needs
- * ANTHROPIC_API_KEY and PRACTICE_KV (see server/practice.js). It comes with the Job Hunt Pass. Optional:
+ * ANTHROPIC_API_KEY and PRACTICE_KV (see server/practice.js). It comes with the Job Hunt Pass or the
+ * AI interview pack. Optional:
  *   LIVE_PER_PASS    AI interviews on each pass, default 5
+ *   LIVE_PER_PACK    AI interviews in each pack, default 3
  *   LIVE_MODEL       model for the quick replies during the interview, default claude-haiku-5-5.
  *                    The final review uses ANTHROPIC_MODEL, like job practice.
- *   LIVE_PER_DAY     free AI interviews per visitor (by hashed IP) per day without a pass, default 0
+ *   LIVE_PER_DAY     free AI interviews per visitor (by hashed IP) per day without a plan, default 0
  *   LIVE_DAILY_CAP   free AI interviews for the whole site per day, default 30
  * Questions are looked up here by id, so nobody can use these endpoints for other prompts.
  */
@@ -18,34 +20,38 @@ import { question } from '../src/live.js';
 const MAX_Q = 6, ANSWER = 3000, TTL = { expirationTtl: 7200 };
 export const liveReady = (env) => env.LIVE_AI === 'on' && !!(env.ANTHROPIC_API_KEY && env.PRACTICE_KV);
 
-export const livePerPass = (env) => Math.max(1, Number(env.LIVE_PER_PASS) || 5);
+/** AI interviews that come with each paid plan. */
+export const liveCap = (env, plan) => Math.max(1, Number(plan === 'pack' ? env.LIVE_PER_PACK : env.LIVE_PER_PASS) || (plan === 'pack' ? 3 : 5));
 const TURN_MODEL = 'claude-haiku-5-5'; // quick and cheap: two short sentences per answer
 const freeOn = (env) => Number(env.LIVE_PER_DAY ?? 0) > 0;
 
 const usesKey = (pay) => `liveuses:${pay}`;
 const usedOn = async (env, pay) => Number(await env.PRACTICE_KV.get(usesKey(pay))) || 0;
-const setUsed = (env, pay, n) => env.PRACTICE_KV.put(usesKey(pay), String(Math.max(0, n)), { expirationTtl: 40 * 86400 });
-const noneLeft = (cap) => new Coach(`You've used all ${cap} AI interviews on this pass.`, 429);
-/** The payment ID of a live Job Hunt Pass, or null. */
-async function passOf(env, token) {
-  if (!env.RAZORPAY_KEY_SECRET || !token) return null;
-  const t = await readToken(env.RAZORPAY_KEY_SECRET, token).catch(() => null);
-  return t?.p === 'pass' ? t.i : null;
+const setUsed = (env, pay, n) => env.PRACTICE_KV.put(usesKey(pay), String(Math.max(0, n)), { expirationTtl: 100 * 86400 });
+const noneLeft = (cap) => new Coach(`You've used all ${cap} AI interviews on your plan.`, 429);
+/** The visitor's live plans with AI interviews, as [{ pay, cap, used }], the one that ends first at the front. */
+async function plansOf(env, body) {
+  if (!env.RAZORPAY_KEY_SECRET) return [];
+  const list = (Array.isArray(body.tokens) ? body.tokens : []).slice(0, 10);
+  const read = await Promise.all(list.map((t) => readToken(env.RAZORPAY_KEY_SECRET, t).catch(() => null)));
+  const mine = new Map(read.filter((t) => t && (t.p === 'pass' || t.p === 'pack')).sort((x, y) => x.x - y.x).map((t) => [t.i, t]));
+  return Promise.all([...mine.values()].map(async (t) => ({ pay: t.i, cap: liveCap(env, t.p), used: await usedOn(env, t.i) })));
 }
-/** Count this interview against its pass, once, when Claude is first needed. An unanswered one is never counted. */
+const sum = (list, f) => list.reduce((n, x) => n + f(x), 0);
+/** Count this interview against its plan, once, when Claude is first needed. An unanswered one is never counted. */
 async function charge(env, S) {
   if (!S.pay || S.counted) return;
-  const used = await usedOn(env, S.pay), cap = livePerPass(env);
-  if (used >= cap) throw noneLeft(cap);
+  const used = await usedOn(env, S.pay);
+  if (used >= S.cap) throw noneLeft(S.cap);
   await setUsed(env, S.pay, used + 1);
   S.counted = true;
 }
 
-/** What the page needs to know: is the coach on, and can this visitor use it. */
+/** What the page needs to know: is the coach on, and how many AI interviews this visitor has left (null: no plan). */
 export async function liveStatus(env, body) {
   if (!liveReady(env)) return json({ ai: false });
-  const pay = await passOf(env, body.token), cap = livePerPass(env);
-  return json({ ai: true, free: freeOn(env), cap, left: pay ? Math.max(0, cap - await usedOn(env, pay)) : null });
+  const plans = await plansOf(env, body);
+  return json({ ai: true, free: freeOn(env), cap: sum(plans, (p) => p.cap), left: plans.length ? sum(plans, (p) => Math.max(0, p.cap - p.used)) : null });
 }
 
 const text = (v, n) => clip(v, n).trim();
@@ -62,14 +68,12 @@ export async function startLive(env, body, request) {
   if (!liveReady(env)) return json({ error: 'The AI coach is not switched on.' }, 503);
   const qs = (Array.isArray(body.questions) ? body.questions : []).slice(0, MAX_Q).map((q) => ({ id: text(q?.id, 60), title: text(q?.title, 140) }));
   if (!qs.length || !qs.every((q) => question(q.id, q.title))) return json({ error: 'Those questions aren\'t from CareerKolam.' }, 400);
-  const pay = await passOf(env, body.token);
-  if (pay) {
-    const cap = livePerPass(env);
-    if (await usedOn(env, pay) >= cap) throw noneLeft(cap);
-  } else if (!freeOn(env)) throw new Coach('The AI coach comes with the Job Hunt Pass. Your pass is missing or has ended.', 402);
-  else await countVisit(env, request, 'liveai', Number(env.LIVE_PER_DAY), Number(env.LIVE_DAILY_CAP || 30), 'You\'ve used today\'s AI review.', 'AI reviews are full for today.');
+  const plans = await plansOf(env, body), plan = plans.find((p) => p.used < p.cap);
+  if (plans.length && !plan) throw noneLeft(sum(plans, (p) => p.cap));
+  if (!plan && !freeOn(env)) throw new Coach('The AI coach comes with the AI interview pack or the Job Hunt Pass. Your plan is missing or has ended.', 402);
+  if (!plan) await countVisit(env, request, 'liveai', Number(env.LIVE_PER_DAY), Number(env.LIVE_DAILY_CAP || 30), 'You\'ve used today\'s AI review.', 'AI reviews are full for today.');
   const sid = id();
-  await env.PRACTICE_KV.put(`live:${sid}`, JSON.stringify({ role: text(body.role, 60), qs, pay, asked: [], result: null }), TTL);
+  await env.PRACTICE_KV.put(`live:${sid}`, JSON.stringify({ role: text(body.role, 60), qs, pay: plan?.pay || null, cap: plan?.cap, asked: [], result: null }), TTL);
   return json({ sid });
 }
 
@@ -97,7 +101,7 @@ Your words will be read aloud: plain sentences, no lists or symbols, under 25 wo
 A strong answer covers: ${q.tips.join('; ')}
 <answer>
 ${answer}
-</answer>`, TURN, 1500, { free: true, use: env.LIVE_MODEL || TURN_MODEL, net: { timeout: 8000, maxRetries: 0 } });
+</answer>`, TURN, 1500, { free: true, use: env.LIVE_MODEL || TURN_MODEL, what: `Interview ${key.slice(5, 11)}`, net: { timeout: 8000, maxRetries: 0 } });
   S.said = [...(S.said || []), clip(out.reply, 240)];
   await env.PRACTICE_KV.put(key, JSON.stringify(S), TTL);
   return json({ reply: softenOutcome(clip(out.reply, 240)), follow_up: softenOutcome(clip(out.follow_up, 240)) });
@@ -149,7 +153,7 @@ A strong answer covers: ${t.q.tips.join('; ')}
 <answer>
 ${t.answer || '(left blank)'}
 </answer>${t.fa ? `\n<follow_up_question>${t.fq}</follow_up_question>\n<follow_up_answer>\n${t.fa}\n</follow_up_answer>` : ''}
-</question>`).join('\n\n')}`, REVIEW, 12000); } catch (e) {
+</question>`).join('\n\n')}`, REVIEW, 12000, { what: `Interview ${key.slice(5, 11)}` }); } catch (e) {
     // No review, no charge: give the interview back to their pass.
     if (S.counted) { await setUsed(env, S.pay, await usedOn(env, S.pay) - 1); S.counted = false; await env.PRACTICE_KV.put(key, JSON.stringify(S), TTL); }
     throw e;

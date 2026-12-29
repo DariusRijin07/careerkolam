@@ -18,6 +18,10 @@ export function unlocked(plan, now = Date.now(), list = read()) {
 export function tokenFor(plan, now = Date.now(), list = read()) {
   return [...list].reverse().find((t) => { const p = payload(t); return p && (!p.x || p.x > now) && p.p === plan; }) || '';
 }
+/** Every live token for these plans, for the server to count what is left. */
+export function tokensFor(plans, now = Date.now(), list = read()) {
+  return list.filter((t) => { const p = payload(t); return p && (!p.x || p.x > now) && plans.includes(p.p); });
+}
 export function keepToken(token) { const l = read().filter((t) => t !== token); l.push(token); write(l); }
 
 async function post(url, body) {

@@ -34,8 +34,9 @@ loads only when someone presses Pay.
 5. When Razorpay approves live payments, swap both values for the live key (`rzp_live_...`) and deploy again.
 
 Keep automatic capture switched on in Razorpay, which is its default: the site only unlocks orders
-Razorpay reports as paid. To sell the Job Hunt Pass later, add `PAID_PLANS` = `pro,pass`. It only goes on
-sale once job practice and the live interview's AI coach are both switched on, since the pass includes both.
+Razorpay reports as paid. To sell the Job Hunt Pass (₹149) and the AI interview
+pack (₹49, 3 AI interviews, 90 days) later, add `PAID_PLANS` = `pro,pass,pack`. The pass only goes on
+sale once job practice and the live interview's AI coach are both switched on, since the pass includes both. The pack needs the same settings.
 
 ## Run it locally
 
@@ -168,9 +169,22 @@ It comes with the Job Hunt Pass and needs `ANTHROPIC_API_KEY` and `PRACTICE_KV` 
 `LIVE_AI` = `on` and deploy. It stays off until you do, because every AI interview uses API credit: one
 small call per answer (Claude Haiku 5.5, or `LIVE_MODEL`) plus one longer call for the review (`ANTHROPIC_MODEL`).
 
-- `LIVE_PER_PASS`: AI interviews on each pass, default 5. One is counted at the first answer, and given back if the review fails.
-- `LIVE_PER_DAY`: free AI interviews per visitor per day without a pass. Default 0, so only pass holders use credit.
+- `LIVE_PER_PASS` and `LIVE_PER_PACK`: AI interviews on each pass (default 5) and in each pack (default 3). One is counted at the first answer, and given back if the review fails.
+- `LIVE_PER_DAY`: free AI interviews per visitor per day without a plan. Default 0, so only paying visitors use credit.
 - `LIVE_DAILY_CAP`: the most free AI interviews for the whole site per day, default 30.
+
+## The owner's private test site
+
+`careerkolam-private.pages.dev` is a separate Cloudflare Pages project with its own settings, so its Claude key
+can't be used by the live site or the open test links. `private/_middleware.js` asks for a password before it
+serves any page or API route. Signing in unlocks everything the Job Hunt Pass has, and `/private/` shows what
+the AI calls really cost. Until its secrets are set, it stays locked.
+
+- Stage it with `npm run stage:private -- <KV namespace id>`, then run `npx wrangler pages deploy --branch main` **inside `.private/`**.
+- Secrets, set in that project only: `SITE_PASSWORD` (12 characters or more) and `RAZORPAY_KEY_SECRET`,
+  which there is just a long random value that signs the unlock. No real Razorpay keys go there, so it can't take payments. Add `ANTHROPIC_API_KEY` only to try the AI coach there; it uses API credit.
+- A new or changed secret takes effect on the next deployment.
+- Limits: 30 AI interviews and 20 practice tests, set in `scripts/stage-private.mjs`.
 
 ## Put it online (Cloudflare Pages, like StyleForge)
 

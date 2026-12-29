@@ -93,8 +93,18 @@ const GRADE_SCHEMA = {
 /* ---------- Claude calls ---------- */
 const client = (env, o) => new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 2, timeout: 90_000, ...o });
 
+/**
+ * With LOG_USAGE=on (the private test site), keep the token counts of each call for 90 days, so the real
+ * cost can be read. Counts only, never what anyone wrote.
+ */
+async function logUsage(env, what, model, u = {}) {
+  if (env.LOG_USAGE !== 'on') return;
+  const metadata = { what, model, in: (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0), out: u.output_tokens || 0 };
+  await env.PRACTICE_KV.put(`usage:${Date.now()}:${id()}`, '1', { metadata, expirationTtl: 90 * 86400 }).catch(() => {});
+}
+
 /** One structured answer from Claude. `net` can override the timeout and retries, and `use` the model, for quick calls. */
-export async function ask(env, prompt, schema, maxTokens, { free = false, net = {}, use = '' } = {}) {
+export async function ask(env, prompt, schema, maxTokens, { free = false, net = {}, use = '', what = '' } = {}) {
   const model = use || (free && env.FREE_MODEL) || env.ANTHROPIC_MODEL || MODEL;
   const res = await client(env, net).beta.messages.create({
     model,
@@ -106,6 +116,7 @@ export async function ask(env, prompt, schema, maxTokens, { free = false, net = 
     system: SYSTEM,
     messages: [{ role: 'user', content: prompt }],
   });
+  await logUsage(env, what, model, res.usage);
   if (res.stop_reason === 'refusal') throw new Coach('We couldn\'t write a practice test for this post. Try pasting a different job description.', 422);
   if (res.stop_reason === 'max_tokens') throw new Coach('The practice test ran too long to finish. Please try again.', 502);
   const text = res.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
@@ -185,7 +196,7 @@ ${about ? `\nWhat the candidate has told us about themselves (use it only to pic
 <job_post>
 ${clip(jd, LIMITS.jd[1])}
 </job_post>`;
-  const out = await ask(env, prompt, QUESTIONS_SCHEMA, 6000, { free });
+  const out = await ask(env, prompt, QUESTIONS_SCHEMA, 6000, { free, what: 'Job practice: questions' });
   const questions = (out.questions || []).slice(0, N_QUESTIONS).map((q, i) => ({ id: i, q: clip(q.q, 400), kind: q.kind, skill: clip(q.skill, 60), look_for: (q.look_for || []).slice(0, 4).map((x) => clip(x, 160)) }));
   if (questions.length < 4) throw new Coach('We couldn\'t make enough questions from this post. Please paste the full job description.', 422);
   const testId = id();
@@ -231,7 +242,7 @@ A strong answer covers: ${q.look_for.join('; ')}
 ${answers[i] || '(left blank)'}
 </answer>
 </question>`).join('\n\n')}`;
-  const g = await ask(env, prompt, PREVIEW_SCHEMA, 3000, { free: true });
+  const g = await ask(env, prompt, PREVIEW_SCHEMA, 3000, { free: true, what: 'Job practice: free preview' });
   const preview = {
     preview: true, role: test.role, company: test.company, readiness: clamp(g.readiness, 0, 100), summary: softenOutcome(clip(g.summary, 300)),
     answers: test.questions.slice(0, FREE_QUESTIONS).map((q, i) => ({ id: i, q: q.q, kind: q.kind, skill: q.skill, answer: answers[i], score: answers[i] ? clamp(g.answers?.[i]?.score, 0, 10) : 0, went_well: softenOutcome(clip(g.answers?.[i]?.went_well, 300)), improve: [softenOutcome(clip(g.answers?.[i]?.improve, 300))].filter(Boolean) })),
@@ -272,7 +283,7 @@ A strong answer covers: ${q.look_for.join('; ')}
 ${answers[i] || '(left blank)'}
 </answer>
 </question>`).join('\n\n')}`;
-  const g = await ask(env, prompt, GRADE_SCHEMA, 16000);
+  const g = await ask(env, prompt, GRADE_SCHEMA, 16000, { what: 'Job practice: feedback' });
   const per = test.questions.map((q, i) => {
     const a = (g.answers || [])[i] || {};
     return { id: i, q: q.q, kind: q.kind, skill: q.skill, answer: answers[i], score: answers[i] ? clamp(a.score, 0, 10) : 0, went_well: softenOutcome(clip(a.went_well, 400)), improve: (a.improve || []).slice(0, 3).map((x) => softenOutcome(clip(x, 300))), stronger_answer: softenOutcome(clip(a.stronger_answer, 1200)), look_for: q.look_for };
