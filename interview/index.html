@@ -41,6 +41,7 @@
 <p class="kwh">Choose your interview</p><div class="chips" id="lRounds" role="radiogroup" aria-label="Interview"></div>
 <div id="lJob" hidden><label for="lJd">Job description</label><textarea id="lJd" rows="7" placeholder="Paste the job title, responsibilities and requirements"></textarea><div class="row"><button class="btn line sm" type="button" id="lPaste">Paste from clipboard</button><button class="btn ghost" type="button" id="lClear">Clear</button></div><p class="note" id="lJobSees" role="status" style="margin-top:8px"></p></div>
 <p class="kwh">Length</p><div class="chips" id="lLens" role="radiogroup" aria-label="Length"></div>
+<div id="lTalkBox"><p class="kwh">How you'll answer</p><div class="chips" id="lTalk" role="radiogroup" aria-label="How you'll answer"></div><p class="note" id="lTalkNote" style="margin-top:8px"></p></div>
 <label class="check lcheck" id="lProjRow" hidden><input type="checkbox" id="lProj" checked> <span>Ask about my resume project: <b id="lProjName"></b></span></label>
 <label class="check lcheck" id="lAiRow" hidden><input type="checkbox" id="lAi" checked> <span>Use the AI coach <small>Sends your answers as text to Anthropic to write follow-ups and your review. Untick to keep the review on this device.</small></span></label>
 <div class="row"><button class="btn acc" type="button" id="lStart">Start the interview</button></div>
@@ -56,8 +57,12 @@
 <div class="lheard" id="lHeard" role="region" aria-label="What we heard" tabindex="0"></div>
 <textarea id="lAns" rows="5" aria-label="Your answer" placeholder="Type it the way you'd say it" hidden></textarea>
 <div class="lauto" id="lAuto" hidden><span id="lCount"></span><button class="btn line sm" type="button" id="lKeep">Wait, I'm not done</button></div>
-<div class="row"><button class="btn acc" type="button" id="lNext">Done answering</button><button class="btn line sm" type="button" id="lMode">Type instead</button></div>
-<div class="row"><button class="btn ghost" type="button" id="lRepeat">Repeat question</button><button class="btn ghost" type="button" id="lSkip">Skip</button><button class="btn ghost" type="button" id="lMute" aria-pressed="false">Turn voice off</button><button class="btn ghost" type="button" id="lEnd">End interview</button></div>
+<div class="lbar">
+<button class="lside" type="button" id="lMode"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/></svg><span id="lModeText">Type</span></button>
+<button class="lmic" type="button" id="lMic" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg><span id="lMicText">Tap to talk</span></button>
+<button class="btn acc" type="button" id="lNext">Send</button>
+</div>
+<div class="row lmore"><button class="btn ghost" type="button" id="lRepeat">Repeat</button><button class="btn ghost" type="button" id="lSkip">Skip</button><button class="btn ghost" type="button" id="lMute" aria-pressed="false">Turn voice off</button><button class="btn ghost" type="button" id="lEnd">End</button></div>
 <p class="status" id="lMsg" role="status"></p>
 </div>
 <div id="lWait" hidden><div class="waitbox"><svg class="wkolam" id="lWaitKolam" aria-hidden="true"></svg><p id="lWaitLine" role="status">Going over your answers…</p><p class="note">This usually takes under a minute.</p></div></div>

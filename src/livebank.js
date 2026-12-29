@@ -114,14 +114,29 @@ export const PROJECT = {
   tips: ['The problem it solved and who it was for', 'What you did yourself, step by step', 'The tools you used and why', 'The result, and what you learned'],
   sample: 'The problem was that ___ took too long to do by hand. I built ___ on my own over ___ weeks. First I collected and cleaned the data, then I built the main part in ___, because it was quick to test. The result was that a task that took 2 hours now takes 15 minutes. I learned to test with real users early, and next I\'d add ___.',
 };
-/** Asked about a skill from a pasted job description. */
+/** Asked about using a skill from a pasted job description. The wording depends on the skill. */
 export const SKILL = {
-  q: (s) => `This job asks for ${s}. Tell me about something you did that used it.`,
+  q: (s) => [`This job asks for ${s}. What is the most difficult thing you have done with it?`, `${s[0].toUpperCase()}${s.slice(1)} is on this job's list. Tell me about something real you did with it.`, `Think of your best piece of work using ${s}. What was it, and what did you do?`][s.length % 3],
   tips: ['Where you used it: a project, internship or course', 'What you did yourself, step by step', 'The result, with a number if you can'],
   sample: (s) => `I used ${s} in my ___ project at college. The goal was to ___. First I ___, then I ___, and I checked the work with ___. As a result, ___ went from ___ to ___. I'm still learning the more advanced side of ${s}, and I'd like to go deeper on ___ in this role.`,
   kind: 'story', pts: [
     [0, /\b(projects?|internships?|college|course|class|training|certif\w+|workshop|at work|my job|hackathon|club|event)\b/, 'Where did you use it? A project, an internship or a course is fine.'],
     [1, /\b(first|then|next|i (built|made|created|wrote|used|cleaned|designed|tested|set up|planned|led|worked|spoke|presented|prepared|fixed|helped)|step by step)\b/, 'What exactly did you do yourself, step by step?'],
     [2, /\b(result|finally|in the end|improved|reduced|increased|saved|finished|completed|accuracy|percent|learn(ed|t)|so that|went from|faster|won)\b|%/, 'What came out of it? Give me a number if you have one.']],
+};
+/** Asked about one line of a pasted job description, such as "prepare weekly sales reports". */
+export const TASK = {
+  q: [
+    (t) => `The job post says you would ${t}. It's your first week and that lands on your desk. What do you do?`,
+    (t) => `Part of this job is to ${t}. Take me through how you would do it.`,
+    (t) => `Say you've been asked to ${t}, and halfway through you can see it won't be ready on time. What do you do?`,
+  ],
+  tips: ['Ask what is needed, who it is for and by when', 'Give your steps in order, with the tools you would use', 'Say how you would check it and who you would keep informed'],
+  sample: (t, tools, late) => `First I'd ask who it's for, what a good result looks like and when it's needed. Then I'd break it into steps${tools ? `, using ${tools}` : ''}, and start with the part I'm least sure of, because that is where delays come from. ${late ? 'If I saw it slipping, I\'d tell my senior the same day, say what is done and suggest what we could deliver first. ' : ''}I'd show an early version, check it against what was asked, and finally share it with a short note. I did something close to this in ___, where I ___.`,
+  checks: 'Can you do the actual work in this post, or only name the skills?',
+  kind: 'plan', pts: [
+    [0, /\b(ask|who|deadline|understand|requirements?|goal|clarify|purpose|what (is|they) need\w*|expect\w*|by when)\b/, 'Before you start, what would you want to know?'],
+    [1, /\b(first|then|next|after that|step|start (with|by)|begin)\b/, 'What would the actual steps be, from start to finish?'],
+    [2, /\b(check\w*|review\w*|test\w*|verify|feedback|share|show|tell|inform|update|confirm|report)\b/, 'How would you know it was done well, and who would you tell?']],
 };
 LIVE.project = { ...LIVE['analyst.2'], checks: 'Is the work on your resume really yours?' };

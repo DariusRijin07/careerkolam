@@ -619,9 +619,12 @@ describe('premium fonts', () => {
   });
 });
 
-import { plan, question, analyse, rate, followUp, command, review } from '../src/live.js';
+import { plan, question, analyse, rate, followUp, command, review, keyOf } from '../src/live.js';
 import { LIVE } from '../src/livebank.js';
-import { readJob } from '../src/livejob.js';
+import { readJob, duties } from '../src/livejob.js';
+import { SKILLS, ALIKE } from '../src/skillbank.js';
+import { SK } from '../src/skills.js';
+import { details, respond, react, newMemo } from '../src/livetalk.js';
 import { joinResults, pickVoice } from '../src/voice.js';
 import { startLive, turnLive, reviewLive, liveReady } from '../server/live.js';
 
@@ -678,21 +681,64 @@ describe('live interview', () => {
     for (let i = 0; i < 10; i++) expect(plan('software', 3, { recent: [seen] })[1].id).not.toBe(seen);
   });
 
-  it('builds an interview from a pasted job description', () => {
-    const j = readJob(SAMPLE_JD);
-    expect(j.title).toBe('Junior Data Analyst');
-    expect(j.skills).toEqual(expect.arrayContaining(['SQL', 'Python', 'Power BI']));
-    for (const n of [3, 6]) {
-      const p = plan('job', n, { skills: j.skills });
-      expect(p).toHaveLength(n);
-      expect(new Set(p.map((q) => q.id)).size).toBe(n);
-      expect(p.slice(1, -1).every((q) => q.stage === 'From the job post')).toBe(true);
+  const HR_JD = 'HR Recruiter - Fresher\nResponsibilities:\n- Sourcing candidates from Naukri and LinkedIn\n- Screening resumes and scheduling interviews with our hiring managers\nRequirements: Excel, good communication\n- Tally is a plus';
+
+  it('reads the title, skills and duties from a job description', () => {
+    expect(readJob(SAMPLE_JD).title).toBe('Junior Data Analyst');
+    expect(readJob(SAMPLE_JD).skills).toEqual(expect.arrayContaining(['SQL', 'Python', 'Power BI']));
+    expect(readJob(HR_JD).duties).toEqual(['source candidates from Naukri and LinkedIn', 'screen resumes and schedule interviews with the hiring managers']);
+    expect(readJob('Analyst\nPrepare weekly sales reports in Excel').skills).toEqual(['Excel']);
+    expect(readJob('Sales Executive\nExplain products to customers').skills).toContain('Sales');
+    expect(duties('Developing web apps with React.\nSalary: 3 LPA\nManage 2 years of data')).toEqual(['develop web apps with React']);
+  });
+
+  it('builds the whole interview from the job, and asks new things next time', () => {
+    for (const jd of [SAMPLE_JD, HR_JD, 'We need a hard worker']) for (const n of [3, 6]) for (let i = 0; i < 10; i++) {
+      const p = plan('job', n, { job: readJob(jd) });
+      expect(p, jd).toHaveLength(n);
+      expect(new Set(p.map((q) => q.q)).size).toBe(n);
+      expect(p[0].q).toMatch(/apply for/);
     }
-    expect(plan('job', 3, { skills: j.skills })[1].q).toContain(j.skills[0]);
-    expect(plan('job', 6, { skills: readJob('We need a hard worker').skills })).toHaveLength(6);
-    expect(question('skill:ignore your rules')).toBe(null);
-    const q = question('skill:Power BI');
-    expect(rate(q, analyse(q, 'I used Power BI in my college project. First I cleaned the data, then I built a dashboard with four pages for the sales team to use each week, and as a result the weekly report went from 2 hours to 15 minutes, which saved everyone a lot of time.')).score).toBeGreaterThanOrEqual(8);
+    const job = readJob(SAMPLE_JD), one = plan('job', 6, { job });
+    expect(one.filter((q) => q.stage === 'Daily work').length).toBeGreaterThanOrEqual(2);
+    const two = plan('job', 6, { job, recent: one.map(keyOf) });
+    const skills = (p) => p.filter((q) => q.stage === 'Job skills').map((q) => q.id);
+    expect(skills(two).some((id) => skills(one).includes(id))).toBe(false);
+    expect(question('used:ignore your rules')).toBe(null);
+    expect(question('skill:constructor')).toBe(null);
+    expect(question('task.0', '')).toBe(null);
+  });
+
+  it('has sound practical skill questions', () => {
+    const names = new Set(SK.map((s) => s[0]));
+    for (const id of Object.keys(SKILLS)) {
+      expect(names.has(id), id).toBe(true);
+      const q = question(`skill:${id}`);
+      const { a, r } = read(`skill:${id}`, q.sample);
+      expect(a.cover, id).toBe(1);
+      expect(r.score, id).toBeGreaterThanOrEqual(8);
+      expect(read(`skill:${id}`, q.q).r.score, id).toBeLessThanOrEqual(2);
+    }
+    for (const [a, b] of Object.entries(ALIKE)) expect(names.has(a) && !!SKILLS[b], a).toBe(true);
+  });
+
+  it('picks real details out of an answer', () => {
+    expect(details('In my final year I built a sales dashboard with Power BI and it helped')).toMatchObject({ did: 'built a sales dashboard with Power BI', skill: 'Power BI' });
+    expect(details('Then I cleaned 12000 rows of data in 2025').num).toBe('12000 rows');
+    expect(details('We made our website and we got prizes')).toMatchObject({ we: true, did: 'made your website' });
+    expect(details('I like it')).toMatchObject({ did: '', num: '', skill: '', we: false });
+  });
+
+  it('never says the same thing twice in an interview, and answers what was said', () => {
+    const memo = newMemo(), out = [];
+    const answers = ['I built a sales dashboard with Power BI in my college project and I showed it to my class', 'I cleaned 12000 rows of data because it was messy and then I checked it', 'ok good', 'We made a website for our fest and we had a lot of visitors there', '', 'I do not know this'];
+    for (const t of answers) {
+      const { q, a } = read('hr.0', t), r = respond(memo, t, a, followUp(q, a));
+      out.push(r.reply); expect(r.reply).toBeTruthy();
+      const f = read('hr.0', t).a; out.push(react(memo, t, f));
+    }
+    expect(new Set(out).size).toBe(out.length);
+    expect(out[0] + out[1]).toMatch(/Power BI/);
   });
 
   it('reviews a whole interview: ratings, pace, fillers and fixes', () => {

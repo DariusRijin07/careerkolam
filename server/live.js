@@ -26,7 +26,7 @@ async function session(env, body) {
 /** Start an AI interview: checks the daily limits and remembers which questions will be asked. */
 export async function startLive(env, body, request) {
   if (!liveReady(env)) return json({ error: 'The AI coach is not switched on.' }, 503);
-  const qs = (Array.isArray(body.questions) ? body.questions : []).slice(0, MAX_Q).map((q) => ({ id: text(q?.id, 60), title: text(q?.title, 80) }));
+  const qs = (Array.isArray(body.questions) ? body.questions : []).slice(0, MAX_Q).map((q) => ({ id: text(q?.id, 60), title: text(q?.title, 140) }));
   if (!qs.length || !qs.every((q) => question(q.id, q.title))) return json({ error: 'Those questions aren\'t from CareerKolam.' }, 400);
   await countVisit(env, request, 'liveai', Number(env.LIVE_PER_DAY ?? 1), Number(env.LIVE_DAILY_CAP || 30), 'You\'ve used today\'s AI review.', 'AI reviews are full for today.');
   const sid = id();
@@ -51,13 +51,15 @@ export async function turnLive(env, body) {
   await env.PRACTICE_KV.put(key, JSON.stringify(S), TTL);
   const q = question(ref.id, ref.title);
   const out = await ask(env, `You are the interviewer in a live spoken practice interview${S.role ? ` (${S.role})` : ''} with a fresher. They just answered out loud. The text comes from speech recognition, so ignore spelling, punctuation and misheard words.
-Your words will be read aloud: plain sentences, no lists or symbols, under 25 words each. If something they said is technically wrong, ask about it without giving the answer away.
+Your words will be read aloud: plain sentences, no lists or symbols, under 25 words each. If something they said is technically wrong, ask about it without giving the answer away.${S.said?.length ? `\nYou already said these, so don't start or word it the same way: ${S.said.map((x) => `"${x}"`).join(' ')}` : ''}
 
 <question>${q.q}</question>
 A strong answer covers: ${q.tips.join('; ')}
 <answer>
 ${answer}
 </answer>`, TURN, 1500, { free: true, net: { timeout: 8000, maxRetries: 0 } });
+  S.said = [...(S.said || []), clip(out.reply, 240)];
+  await env.PRACTICE_KV.put(key, JSON.stringify(S), TTL);
   return json({ reply: softenOutcome(clip(out.reply, 240)), follow_up: softenOutcome(clip(out.follow_up, 240)) });
 }
 

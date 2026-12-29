@@ -6,20 +6,24 @@ import { ROUNDS } from './questions.js';
 import { $, ring, band } from './ui.js';
 import { drawKolam } from './kolam.js';
 import { load as loadResume } from './state.js';
-import { LENGTHS, AREAS, plan, question, analyse, followUp, ack, command, review, deliveryOf, shown } from './live.js';
+import { LENGTHS, AREAS, plan, question, analyse, followUp, command, review, shown, keyOf } from './live.js';
+import { respond, react, bridge, newMemo } from './livetalk.js';
 import { readJob } from './livejob.js';
 import { canListen, speak, hush, prime, listen, glue, setMuted } from './voice.js';
 
-const HUSH = { ready: 'Getting ready…', speaking: 'Interviewer speaking', listening: 'Listening to you', typing: 'Type your answer', thinking: 'Thinking about your answer…' };
+const WAIT = 8000, COUNT = 5000; // hands-free: quiet time before the countdown, then the countdown
+const HUSH = { ready: 'Getting ready…', speaking: 'Interviewer speaking', waiting: 'Take your time. Tap the mic when you\'re ready.', listening: 'Listening. Tap the mic to pause.', paused: 'Paused. Tap the mic to add more, or press Send.', typing: 'Type your answer', thinking: 'Thinking about your answer…' };
 const show = (id) => { for (const v of ['lSetup', 'lRun', 'lWait', 'lDone']) $('#' + v).hidden = v !== id; $('#prepTabs').hidden = id === 'lRun' || id === 'lWait'; };
 const phase = (p) => { $('#lStage').dataset.phase = p; $('#lState').textContent = HUSH[p]; };
 
 /** store: the page's saved data; keep(): save it; chips(): the shared chip picker. */
+const TALK = [{ id: 'tap', name: 'Tap the mic' }, { id: 'free', name: 'Hands-free' }];
 const JOB = { id: 'job', name: 'My job description' };
 export function initLive({ store, keep, chips }) {
   const L = (store.live ||= { round: 'hr', len: 'quick', recent: [], scores: [], last: null });
   let ai = false;         // is the AI coach switched on for the site
   let run = 0;            // changes when an interview starts or stops, so old steps give up
+  let early = false;      // they tapped the mic before the interviewer finished speaking
   let act = null;         // the open answer: { finish(cmd), mode() }
   let typing = !canListen, clock = 0;
   const myProject = () => { const S = loadResume(); return S.sample ? '' : (S.proj.find((x) => x.t)?.t || '').trim().slice(0, 80); };
@@ -28,7 +32,7 @@ export function initLive({ store, keep, chips }) {
   /** Say which skills we found, so they know the paste worked. */
   function drawJob() {
     const jd = $('#lJd').value.trim(), j = readJob(jd);
-    $('#lJobSees').textContent = !jd ? 'Paste the whole post. The more it says, the better the questions.' : j.skills.length ? `${j.title ? `${j.title}. ` : ''}We'll ask about: ${j.skills.slice(0, 6).join(', ')}.` : 'We didn\'t spot any skills yet. Paste the requirements too, or start anyway for general questions.';
+    $('#lJobSees').textContent = !jd ? 'Paste the whole post. The more it says, the better the questions.' : j.skills.length ? `${j.title ? `${j.title}. ` : ''}We'll ask about: ${j.skills.slice(0, 6).join(', ')}.${j.duties.length ? ` And ${j.duties.length === 1 ? 'one task' : `${j.duties.length} tasks`} from the post, like "${j.duties[0]}".` : ''}` : 'We didn\'t spot any skills yet. Paste the requirements too, or start anyway for general questions.';
     return j;
   }
 
@@ -38,6 +42,9 @@ export function initLive({ store, keep, chips }) {
     chips($('#lLens'), LENGTHS, L.len, (id) => { L.len = id; keep(); drawSetup(); });
     $('#lJob').hidden = L.round !== 'job';
     if (L.round === 'job') { if (document.activeElement !== $('#lJd')) $('#lJd').value = myJd(); drawJob(); }
+    chips($('#lTalk'), TALK, L.talk || 'tap', (id) => { L.talk = id; keep(); drawSetup(); });
+    $('#lTalkBox').hidden = !canListen;
+    $('#lTalkNote').textContent = L.talk === 'free' ? 'The mic opens by itself, and a long pause of about 13 seconds sends your answer.' : 'Think as long as you like. Nothing is sent until you press Send.';
     const p = myProject();
     $('#lProjRow').hidden = !p || L.len !== 'full';
     $('#lProjName').textContent = p;
@@ -74,66 +81,78 @@ export function initLive({ store, keep, chips }) {
   }
   function drawMode(open) {
     $('#lAns').hidden = !typing; $('#lHeard').hidden = typing;
-    $('#lMode').textContent = typing ? 'Speak instead' : 'Type instead';
-    $('#lMode').hidden = !canListen;
+    $('#lModeText').textContent = typing ? 'Speak' : 'Type';
+    $('#lMode').hidden = !canListen; $('#lMic').hidden = typing;
     for (const b of ['#lNext', '#lMode', '#lRepeat', '#lSkip']) $(b).disabled = !open;
-    if (!open) $('#lAuto').hidden = true;
+    if (!open) { $('#lAuto').hidden = true; $('#lMic').setAttribute('aria-pressed', 'false'); }
   }
 
-  /** Collect one answer. Resolves { text, voice, cmd } on Done, a long pause, or a command. */
-  function hear() {
+  /**
+   * Collect one answer. Resolves { text, voice, cmd } when they send it, or say "repeat" or "skip".
+   * The mic can be paused and opened again as often as they like. Only hands-free sends by itself.
+   */
+  function hear(openNow) {
     return new Promise((resolve) => {
-      let text = '', base = '', first = 0, last = 0, gap = 0, hold = false, typed = false, mic = null, timer = 0;
+      const free = L.talk === 'free';
+      let text = '', base = '', first = 0, last = 0, gap = 0, talked = 0, hold = false, typed = false, mic = null, timer = 0;
+      const ready = () => { $('#lNext').disabled = !text.trim(); };
       const heard = (t) => {
         if (t === text) return;
         const now = Date.now();
-        if (last) gap = Math.max(gap, now - last);
+        // Only time between words counts as talking, so thinking with the mic open isn't "slow".
+        if (last) { gap = Math.max(gap, now - last); talked += Math.min(now - last, 2500); }
         first ||= now; last = now; text = t;
         $('#lHeard').textContent = t; $('#lHeard').scrollTop = 1e6;
-        $('#lStage').classList.toggle('beat');
+        $('#lStage').classList.toggle('beat'); ready();
       };
-      const open = () => {
-        mic?.stop(); mic = null;
-        if (typing) { base = text; $('#lAns').value = text; phase('typing'); $('#lAns').focus({ preventScroll: true }); return; }
-        base = text; phase('listening'); $('#lHeard').textContent = text;
+      const pause = () => { mic?.stop(); mic = null; last = 0; $('#lMic').setAttribute('aria-pressed', 'false'); $('#lMicText').textContent = text ? 'Add more' : 'Tap to talk'; phase(text ? 'paused' : 'waiting'); };
+      const talk = () => {
+        base = text; phase('listening'); hold = false; last = 0;
+        $('#lMic').setAttribute('aria-pressed', 'true'); $('#lMicText').textContent = 'Tap to pause';
         mic = listen({
           onText: (t) => heard(glue(base, t)),
           onError: (code) => {
-            typing = true; drawMode(true); open();
+            typing = true; mic = null; mode();
             $('#lMsg').textContent = code === 'network' ? 'Your browser\'s speech service isn\'t responding, so type your answers for now.' : 'The microphone is blocked. Allow it in your browser\'s site settings to speak, or type your answers.';
           },
         });
       };
+      const mode = () => {
+        if (mic) pause();
+        drawMode(true); ready();
+        if (typing) { $('#lAns').value = text; phase('typing'); $('#lAns').focus({ preventScroll: true }); } else { $('#lHeard').textContent = text; pause(); }
+      };
       const finish = (cmd = '') => {
         clearInterval(timer); mic?.stop(); act = null; drawMode(false);
         const t = text.trim();
-        resolve({ text: cmd ? '' : t, cmd: cmd || (typed ? '' : command(t)), voice: typed || !first ? null : { secs: (last - first) / 1000, pause: gap / 1000 } });
+        resolve({ text: cmd ? '' : t, cmd: cmd || (typed ? '' : command(t)), voice: typed || !first ? null : { secs: talked / 1000, pause: gap / 1000 } });
       };
-      $('#lAns').oninput = () => { text = $('#lAns').value; typed = true; };
-      act = { finish, open, text: () => text.trim(), hold: () => { hold = true; $('#lAuto').hidden = true; } };
-      // A natural pause ends the answer. Short answers get longer, in case they are still thinking.
+      $('#lAns').oninput = () => { text = $('#lAns').value; typed = true; ready(); };
+      act = { finish, mode, mic: () => (mic ? pause() : talk()), text: () => text.trim(), hold: () => { hold = true; $('#lAuto').hidden = true; } };
       timer = setInterval(() => {
-        if (typing || hold || !last || document.hidden) { $('#lAuto').hidden = true; return; }
+        if (typing || !mic || !last) { $('#lAuto').hidden = true; return; }
         const quiet = Date.now() - last;
         if (quiet > 900 && command(text)) { finish(); return; }
-        const wait = wc(text) < 12 ? 5000 : 2800, left = Math.ceil((wait + 3000 - quiet) / 1000);
-        $('#lAuto').hidden = quiet < wait;
-        if (quiet >= wait) $('#lCount').textContent = `Finished? Moving on in ${Math.max(left, 1)}`;
+        if (!free || hold || document.hidden) { $('#lAuto').hidden = true; return; }
+        const left = Math.ceil((WAIT + COUNT - quiet) / 1000);
+        $('#lAuto').hidden = quiet < WAIT;
+        if (quiet >= WAIT) $('#lCount').textContent = `Sending your answer in ${Math.max(left, 1)}`;
         if (left <= 0) finish();
       }, 200);
-      drawMode(true); open();
+      mode();
+      if (!typing && (openNow || free)) talk();
     });
   }
 
   /** Ask, listen, and repeat the question if they ask for it. */
   async function askAndHear(me, line, q) {
-    await say(line);
-    for (;;) {
+    for (let next = line; ; next = q) {
+      early = false;
+      await say(next);
       if (me !== run) return null;
-      const r = await hear();
+      const r = await hear(early);
       if (me !== run) return null;
       if (r.cmd !== 'repeat') return r;
-      await say(q);
     }
   }
 
@@ -141,7 +160,7 @@ export function initLive({ store, keep, chips }) {
     prime();
     const me = ++run, id = L.round, useAi = ai && only < 0 && $('#lAi').checked;
     const turns = [];
-    let nod = 0;            // so the interviewer's short replies don't repeat
+    const memo = newMemo(); // so the interviewer doesn't repeat itself
     let pending = () => {}; // where a half-given answer goes if they end the interview
     clearInterval(clock);
     const t0 = Date.now();
@@ -163,12 +182,12 @@ export function initLive({ store, keep, chips }) {
     if (sess?.err) note = `${sess.err} You'll get the instant review instead.`;
     const sid = sess?.sid || null;
 
-    let lead = only >= 0 ? 'Let\'s try this one again.' : `Hello, and welcome to your ${id === 'hr' ? 'HR' : nameOf(id).replace(/^Your job$/, 'job')} interview. I'll ask ${qs.length} questions. Take your time, and just talk to me the way you would in the room. Let's begin.`;
+    let lead = only >= 0 ? 'Let\'s try this one again.' : `Hello, and welcome to your ${id === 'hr' ? 'HR' : nameOf(id).replace(/^Your job$/, 'job')} interview. I'll ask ${qs.length} questions. Take your time to think, and talk to me the way you would in the room. Let's begin.`;
     for (let i = 0; i < qs.length; i++) {
       const q = qs[i];
       setQ(q, i, qs.length, q.q);
       if (note) { $('#lMsg').textContent = note; }
-      const line = `${lead} ${i > 0 && i === qs.length - 1 ? 'Last question. ' : ''}${q.q}`;
+      const line = `${lead} ${i > 0 && i === qs.length - 1 ? 'Last question.' : i > 0 ? bridge(memo, q.stage) : ''} ${q.q}`;
       pending = (text) => turns.push({ q, text, follow: null, voice: null });
       const r = await askAndHear(me, line, q.q);
       if (!r) return;
@@ -177,7 +196,7 @@ export function initLive({ store, keep, chips }) {
       turns.push(t);
       pending = () => {};
       const a = analyse(q, t.text, t.voice);
-      let reply = ack(t.text, a, nod++), more = followUp(q, a);
+      let { reply, more } = respond(memo, t.text, a, followUp(q, a));
       if (t.text && sid) {
         phase('thinking');
         const x = await post('turn', { sid, i, answer: t.text }, 8000).catch(() => null);
@@ -193,7 +212,7 @@ export function initLive({ store, keep, chips }) {
           t.follow = { q: more, text: f.text };
           t.voice = t.voice && f.voice ? { secs: t.voice.secs + f.voice.secs, pause: Math.max(t.voice.pause, f.voice.pause) } : null;
         }
-        reply = ack(f.text && !f.cmd ? f.text : '', analyse(q, f.cmd ? '' : f.text), nod++);
+        reply = react(memo, f.cmd ? '' : f.text, analyse(q, f.cmd ? '' : f.text));
       }
       lead = reply;
     }
@@ -219,7 +238,7 @@ export function initLive({ store, keep, chips }) {
     R.change = prev && !early ? R.readiness - prev.r : null;
     R.id = id;
     if (!early) L.scores = [...L.scores, { id, name: nameOf(id), r: R.readiness, ai: R.ai }].slice(-20);
-    L.recent = [...L.recent, ...turns.map((t) => t.q.id)].slice(-18);
+    L.recent = [...L.recent, ...turns.map((t) => keyOf(t.q))].slice(-24);
     L.last = R; keep();
     drawReport(R);
     speak(`That's the end of the interview. Well done. You scored ${R.readiness} out of 100. ${R.summary}`);
@@ -249,14 +268,14 @@ export function initLive({ store, keep, chips }) {
   /* ---------- events ---------- */
   $('#lStart').onclick = () => {
     const n = LENGTHS.find((x) => x.id === L.len).n, p = $('#lProj').checked ? myProject() : '';
-    let skills = [];
+    let job = null;
     if (L.round === 'job') {
       const jd = $('#lJd').value.trim();
       if (!jd) { $('#lJobSees').textContent = 'Paste a job description first, or pick one of the other interviews.'; $('#lJd').focus(); return; }
       const j = drawJob();
-      L.jd = jd; L.title = j.title; skills = j.skills; keep();
+      L.jd = jd; L.title = j.title; job = j; keep();
     }
-    start(plan(L.round, n, { project: p, recent: L.recent, skills }));
+    start(plan(L.round, n, { project: p, recent: L.recent, job }));
   };
   $('#lJd').oninput = () => { L.jd = $('#lJd').value; keep(); drawJob(); };
   const setJd = (t) => { $('#lJd').value = t; $('#lJd').oninput(); };
@@ -274,7 +293,8 @@ export function initLive({ store, keep, chips }) {
   $('#lRepeat').onclick = () => act?.finish('repeat');
   $('#lSkip').onclick = () => act?.finish('skip');
   $('#lKeep').onclick = () => act?.hold();
-  $('#lMode').onclick = () => { typing = !typing; $('#lMsg').textContent = ''; drawMode(true); act?.open(); };
+  $('#lMode').onclick = () => { typing = !typing; $('#lMsg').textContent = ''; act?.mode(); };
+  $('#lMic').onclick = () => { if (act) act.mic(); else if ($('#lStage').dataset.phase === 'speaking') { early = true; hush(); } };
   $('#lMute').onclick = () => { const m = $('#lMute').getAttribute('aria-pressed') !== 'true'; $('#lMute').setAttribute('aria-pressed', String(m)); $('#lMute').textContent = m ? 'Voice is off' : 'Turn voice off'; setMuted(m); };
   addEventListener('pagehide', hush);
 
