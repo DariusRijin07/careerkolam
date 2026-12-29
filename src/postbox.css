@@ -1,0 +1,48 @@
+/* The job post box: a kolam-dotted mat with three sheets that fan out when a file comes near. */
+.pbox{position:relative;border-radius:24px;padding:10px;background:var(--s1);border:1px solid var(--bd);transition:background .25s,border-color .25s}
+.pbox [hidden]{display:none}
+.pdrop{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px 26px;align-items:center;padding:28px 22px 22px;border-radius:16px;overflow:hidden;background:color-mix(in srgb,var(--ac) 8%,var(--s1))}
+/* kolam dots gather under the sheets and fade before they reach the words */
+.pdrop:before{content:"";position:absolute;inset:0;background:radial-gradient(circle,color-mix(in srgb,var(--ac) 60%,transparent) 1.5px,transparent 2px) 0 0/20px 20px;-webkit-mask:radial-gradient(circle at 108px 78px,#000 50px,transparent 150px);mask:radial-gradient(circle at 108px 78px,#000 50px,transparent 150px);pointer-events:none}
+.pdrop>*{position:relative}.pdrop>.vh{position:absolute}
+.pwords b{display:block;font-size:clamp(24px,2.6vw,28px);font-weight:720;letter-spacing:-.03em;line-height:1.12;margin:0 0 6px}
+.psub{display:block;color:var(--mu);font-size:15.5px;line-height:1.4;font-variant-numeric:tabular-nums}
+.pbtns{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px}
+
+/* three sheets */
+.pfan{width:172px;height:100px}
+.pfan i{--line:#dfe2e7;position:absolute;left:50px;top:0;width:72px;height:96px;display:grid;place-items:end start;padding:0 0 9px 9px;border-radius:9px;background:linear-gradient(var(--line),var(--line)) 10px 14px/36px 5px no-repeat,linear-gradient(var(--line),var(--line)) 10px 26px/50px 4px no-repeat,linear-gradient(var(--line),var(--line)) 10px 36px/44px 4px no-repeat,linear-gradient(var(--line),var(--line)) 10px 46px/50px 4px no-repeat,#fff;color:#b93815;font-style:normal;font-weight:700;font-size:15px;line-height:1;box-shadow:0 10px 24px -12px rgba(0,0,0,.5),0 0 0 1px rgba(0,0,0,.08);transition:transform .45s cubic-bezier(.34,1.5,.64,1)}
+.pfan i:nth-child(1){transform:translate(-48px,5px) rotate(-10deg);color:#0f7a48;background:linear-gradient(140deg,#0f8a4f,#0891b2 55%,#2563eb) 8px 8px/56px 48px no-repeat,#fff}
+.pfan i:nth-child(2){z-index:1}
+.pfan i:nth-child(3){transform:translate(48px,5px) rotate(10deg);color:#2563eb;place-items:end;padding:0 8px 9px 0}
+.pbox.over{border-color:var(--ac)}.pbox.over .pdrop{background:color-mix(in srgb,var(--ac) 20%,var(--s1))}
+.pbox.over .pfan i:nth-child(1){transform:translate(-52px,0) rotate(-20deg)}
+.pbox.over .pfan i:nth-child(2){transform:translateY(-14px)}
+.pbox.over .pfan i:nth-child(3){transform:translate(52px,0) rotate(20deg)}
+@media(hover:hover){.pdrop:hover .pfan i:nth-child(1){transform:translate(-50px,3px) rotate(-14deg)}.pdrop:hover .pfan i:nth-child(3){transform:translate(50px,3px) rotate(14deg)}.pdrop:hover .pfan i:nth-child(2){transform:translateY(-6px)}}
+
+/* reading: the sheets gather and a light passes down the page */
+.pbox[data-state=reading] .pfan i{transform:none!important}
+.pfan.haspic i:nth-child(2){color:transparent;background:var(--pic) center/cover}
+.pscan{display:none;position:absolute;z-index:2;left:50px;top:0;width:72px;height:96px;border-radius:9px;overflow:hidden}
+.pbox[data-state=reading] .pscan{display:block}
+.pscan:before{content:"";position:absolute;inset:0;height:46%;background:linear-gradient(transparent,color-mix(in srgb,var(--g2) 55%,transparent));border-bottom:2px solid var(--g2);animation:pscan 1.5s ease-in-out infinite alternate}
+@keyframes pscan{from{transform:translateY(-100%)}to{transform:translateY(118%)}}
+.pbox[data-state=reading] .pdrop:after{content:"";grid-column:1/-1;height:5px;border-radius:9px;background:linear-gradient(var(--g2),var(--g2)) 0/calc(var(--done,0)*100%) 100% no-repeat,var(--fbd);transition:background-size .3s}
+
+/* filled: the invitation steps back and the text takes over */
+.pbox[data-state=full] :is(.pfan,.pwords){display:none}
+.pbox[data-state=full] .pdrop{display:block;padding:0;background:none}.pbox[data-state=full] .pdrop:before{display:none}
+.pbox[data-state=full] .pbtns .btn.acc{background:var(--s1);color:var(--tx);border:1px solid var(--fbd)}
+
+.pbox textarea{display:block;min-height:96px!important;border-color:transparent;background:var(--s2);border-radius:16px;transition:min-height .35s cubic-bezier(.2,.8,.2,1),border-color .2s,box-shadow .2s}
+.pbox[data-state=full] textarea{min-height:300px!important}
+.pbox[data-state=reading] textarea{opacity:.45}
+.pmsg{margin:8px 12px;font-size:14.5px;color:var(--tx)}.pmsg:empty{display:none}
+.pfound{margin:10px 12px 4px;font-size:15px;font-weight:600;color:var(--ac)}
+.pmsg+textarea{margin-top:10px}
+@media(max-width:520px){
+  .pdrop{grid-template-columns:minmax(0,1fr);gap:18px;padding:22px 16px 16px}
+  .pbtns .btn{flex:1 1 auto;white-space:nowrap;padding:0 16px}
+}
+@media(prefers-reduced-motion:reduce){.pfan i,.pbox textarea{transition:none}.pscan:before{animation:none;transform:translateY(60%)}}

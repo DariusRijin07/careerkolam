@@ -1,10 +1,11 @@
-// Interview practice page: timed practice tests and a simple mock interview.
-// Everything runs in the browser; best scores are kept in this browser only.
+// Interview practice page: a spoken live interview (liveui.js) and timed practice tests.
+// It runs in the browser, except the optional AI coach; scores are kept in this browser only.
 import './common.js';
 import { esc } from './utils.js';
-import { TOPICS, ROUNDS } from './questions.js';
-import { makeTest, grade, round, answerChecks } from './interview.js';
-import { $, dotLi, ring } from './ui.js';
+import { TOPICS } from './questions.js';
+import { makeTest, grade } from './interview.js';
+import { $, ring } from './ui.js';
+import { initLive } from './liveui.js';
 
 const KEY = 'careerkolam.prep.v1';
 const store = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
@@ -12,7 +13,7 @@ const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } c
 store.best ||= {};
 
 /* ---------- tabs ---------- */
-const tabs = [['#tabTest', '#paneTest'], ['#tabMock', '#paneMock']];
+const tabs = [['#tabLive', '#paneLive'], ['#tabTest', '#paneTest']];
 function showTab(i) {
   tabs.forEach(([t, p], j) => { $(t).setAttribute('aria-selected', String(i === j)); $(t).tabIndex = i === j ? 0 : -1; $(p).hidden = i !== j; });
 }
@@ -88,63 +89,14 @@ function finish() {
   $('#testRun').hidden = true;
   const out = $('#testDone');
   out.hidden = false;
-  out.innerHTML = `<div class="score rise">${ring(g.pct)}<div><b>${g.right} of ${g.total} right</b><p class="note">${verdict}</p></div></div>
+  out.innerHTML = `<div class="score rise">${ring(g.pct, 'right')}<div><b>${g.right} of ${g.total} right</b><p class="note">${verdict}</p></div></div>
 <ol class="review">${g.rows.map((r) => `<li class="${r.ok ? 'ok' : 'no'}"><p class="rq">${esc(r.q)}</p><p>${r.pick == null ? 'Skipped. ' : r.ok ? 'Right: ' : `Your answer: ${esc(r.o[r.pick])}. Right answer: `}<b>${esc(r.o[r.a])}</b></p><p class="why">${esc(r.why)}</p></li>`).join('')}</ol>
-<div class="row"><button class="btn acc sm" type="button" id="again">Try another test</button><button class="btn line sm" type="button" id="toMock">Practise the interview</button></div>`;
+<div class="row"><button class="btn acc sm" type="button" id="again">Try another test</button><button class="btn line sm" type="button" id="toLive">Try a live interview</button></div>`;
   $('#again').onclick = () => { out.hidden = true; $('#testSetup').hidden = false; drawSetup(); };
-  $('#toMock').onclick = () => { showTab(1); $('#tabMock').focus(); };
+  $('#toLive').onclick = () => { showTab(0); $('#tabLive').focus(); };
   out.querySelector('b').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-/* ---------- mock interview ---------- */
-let rid = store.round || 'hr', mi = 0;
-const ROUND_LIST = ROUNDS.map((r) => ({ id: r.id, name: r.name }));
-
-function drawMock(focus) {
-  chips($('#roundChips'), ROUND_LIST, rid, (id) => { rid = id; mi = 0; store.round = id; keep(); drawMock(); });
-  const r = round(rid), q = r.qs[mi];
-  $('#mNum').textContent = `${r.name} · Question ${mi + 1} of ${r.qs.length}`;
-  $('#mBar').style.width = ((mi + 1) / r.qs.length) * 100 + '%';
-  $('#mText').textContent = q.q;
-  $('#mAns').value = (store.ans || {})[`${rid}.${mi}`] || '';
-  $('#mOut').innerHTML = ''; $('#mMsg').textContent = '';
-  $('#mNext').textContent = mi === r.qs.length - 1 ? 'Start again' : 'Next question';
-  if (focus) $('#mText').focus();
-}
-
-$('#mAns').addEventListener('input', () => { store.ans ||= {}; store.ans[`${rid}.${mi}`] = $('#mAns').value; keep(); });
-$('#mCheck').onclick = () => {
-  const r = round(rid), q = r.qs[mi], text = $('#mAns').value;
-  if (!text.trim()) { $('#mMsg').textContent = 'Write or speak your answer first, then check it.'; return; }
-  $('#mMsg').textContent = '';
-  $('#mOut').innerHTML = `<div class="rise"><p class="kwh">Quick checks</p><ul class="clist">${answerChecks(text).map((c) => dotLi(c.ok, c.text)).join('')}</ul>
-<p class="kwh">A strong answer covers</p><ul class="tips">${q.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
-<details class="sample"><summary>See a sample answer</summary><p>${esc(q.sample)}</p><p class="note">Make it yours: swap in your own projects, numbers and the company's name.</p></details></div>`;
-};
-$('#mNext').onclick = () => { const r = round(rid); mi = (mi + 1) % r.qs.length; drawMock(true); };
-
-/* Speaking: uses the browser's own speech recognition where it exists (Chrome, Edge, Safari). */
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (SR) {
-  const b = $('#mSpeak');
-  let rec = null;
-  b.hidden = false;
-  b.onclick = () => {
-    if (rec) { rec.stop(); return; }
-    rec = new SR(); rec.lang = 'en-IN'; rec.interimResults = false; rec.continuous = true;
-    const base = $('#mAns').value.trim();
-    let said = '';
-    rec.onresult = (e) => {
-      said = [...e.results].map((x) => x[0].transcript).join(' ');
-      $('#mAns').value = (base ? base + ' ' : '') + said.trim();
-      $('#mAns').dispatchEvent(new Event('input'));
-    };
-    rec.onerror = (e) => { $('#mMsg').textContent = e.error === 'not-allowed' ? 'Allow the microphone in your browser to speak your answer.' : 'Speech stopped. Press Speak to try again.'; };
-    rec.onend = () => { rec = null; b.textContent = 'Speak'; b.classList.remove('live'); };
-    rec.start(); b.textContent = 'Stop'; b.classList.add('live');
-    $('#mMsg').textContent = 'Listening. Press Stop when you finish.';
-  };
-}
-
+/* ---------- live interview ---------- */
+initLive({ store, keep, chips });
 drawSetup();
-drawMock();
