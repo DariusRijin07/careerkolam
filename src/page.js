@@ -2,14 +2,10 @@
 import './common.js';
 import { payStatus } from './pay.js';
 
-// Pricing page: turn the Pro and pass buttons into links once payments are switched on.
-const proBuy = document.querySelector('#proBuy');
-if (proBuy) payStatus().then((s) => {
-  if (!s.enabled) return;
-  const pass = s.plans.includes('pass');
-  if (pass) document.querySelector('#passBuy').replaceWith(Object.assign(document.createElement('a'), { className: 'btn acc', href: '/practice/', textContent: 'Get the Job Hunt Pass' }));
-  if (!s.plans.includes('pro')) return;
-  const a = Object.assign(document.createElement('a'), { className: 'btn acc', href: '/build/', textContent: 'Get Pro templates' });
-  proBuy.replaceWith(a);
-  document.querySelector('#payNote').textContent = 'Pro templates are on sale. Pick one in the builder and download it to pay.' + (pass ? '' : ' The Job Hunt Pass is coming soon.');
+// Pricing page: turn each plan's button into a link once that plan is on sale.
+const PAID = [['pro', '#proBuy', '/build/', 'Get premium templates'], ['pack', '#packBuy', '/interview/', 'Get 3 AI interviews'], ['pass', '#passBuy', '/practice/', 'Get the Job Hunt Pass']];
+if (document.querySelector('#proBuy')) payStatus().then((s) => {
+  const on = s.enabled ? PAID.filter(([p]) => s.plans.includes(p)) : [];
+  for (const [, id, href, textContent] of on) document.querySelector(id).replaceWith(Object.assign(document.createElement('a'), { className: 'btn acc', href, textContent }));
+  if (on.length) document.querySelector('#payNote').textContent = on.length === PAID.length ? 'Pick a plan to see it and pay there.' : 'Plans marked "Coming soon" aren\'t on sale yet.';
 });

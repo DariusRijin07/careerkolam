@@ -4,31 +4,32 @@
  * Keys come from Cloudflare environment variables, set by the site owner in the dashboard:
  *   RAZORPAY_KEY_ID      the Key ID from Razorpay (rzp_test_... or rzp_live_...)
  *   RAZORPAY_KEY_SECRET  the Key Secret from Razorpay, saved as an encrypted secret
- *   PAID_PLANS           optional, comma separated plans on sale, default "pro". The pass also needs everything
- *                        it includes to be switched on: ANTHROPIC_API_KEY, PRACTICE_KV and LIVE_AI=on
+ *   PAID_PLANS           optional, comma separated plans on sale, default "pro" (also: pass, pack). The pass and the
+ *                        AI interview pack also need what they include to be switched on: ANTHROPIC_API_KEY, PRACTICE_KV and LIVE_AI=on
  */
 export const PLANS = {
   pro: { amount: 4900, days: 0, label: 'CareerKolam Pro templates' },
   pass: { amount: 14900, days: 30, label: 'CareerKolam Job Hunt Pass, 30 days' },
+  pack: { amount: 4900, days: 90, label: 'CareerKolam AI interview pack, 3 interviews' },
 };
 const API = 'https://api.razorpay.com/v1';
 
 export const enabled = (env) => !!(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
-/** Never sell the pass while something it promises (job practice, AI-coached interviews) is switched off. */
-const passWorks = (env) => env.LIVE_AI === 'on' && !!(env.ANTHROPIC_API_KEY && env.PRACTICE_KV);
-export const onSale = (env) => String(env.PAID_PLANS || 'pro').split(',').map((s) => s.trim()).filter((p) => PLANS[p] && (p !== 'pass' || passWorks(env)));
+/** Never sell the pass or the interview pack while the AI behind them is switched off. */
+const aiWorks = (env) => env.LIVE_AI === 'on' && !!(env.ANTHROPIC_API_KEY && env.PRACTICE_KV);
+export const onSale = (env) => String(env.PAID_PLANS || 'pro').split(',').map((s) => s.trim()).filter((p) => PLANS[p] && (p === 'pro' || aiWorks(env)));
 
 const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
-const b64u = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+export const b64u = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
-async function hmac(secret, msg) {
+export async function hmac(secret, msg) {
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return crypto.subtle.sign('HMAC', key, enc.encode(msg));
 }
 /** Constant-time compare of two strings. */
-function same(a, b) {
+export function same(a, b) {
   if (a.length !== b.length) return false;
   let d = 0;
   for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
@@ -92,7 +93,7 @@ export async function restorePayment(env, { paymentId }) {
   const plan = order.notes?.plan;
   if (!PLANS[plan] || order.status !== 'paid') return json({ error: 'That payment is not for CareerKolam.' }, 400);
   const paidAt = (pay.created_at || 0) * 1000;
-  if (PLANS[plan].days && paidAt + PLANS[plan].days * 86400000 < Date.now()) return json({ error: 'That pass has ended.' }, 410);
+  if (PLANS[plan].days && paidAt + PLANS[plan].days * 86400000 < Date.now()) return json({ error: 'That plan has ended.' }, 410);
   return json({ plan, token: await makeToken(env.RAZORPAY_KEY_SECRET, { plan, paymentId, paidAt }) });
 }
 

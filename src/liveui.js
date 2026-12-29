@@ -9,8 +9,8 @@ import { load as loadResume } from './state.js';
 import { LENGTHS, AREAS, plan, question, analyse, followUp, command, review, shown, keyOf } from './live.js';
 import { respond, react, bridge, newMemo } from './livetalk.js';
 import { readJob } from './livejob.js';
-import { payStatus, tokenFor } from './pay.js';
-import { PASS_PRICE_INR, PASS_INTERVIEWS } from './config.js';
+import { payStatus, tokensFor, buy, restore } from './pay.js';
+import { PACK_PRICE_INR, PACK_INTERVIEWS } from './config.js';
 import { postBox } from './postbox.js';
 import { canListen, speak, hush, prime, listen, glue, setMuted } from './voice.js';
 
@@ -25,7 +25,8 @@ const JOB = { id: 'job', name: 'My job description' };
 export function initLive({ store, keep, chips }) {
   const L = (store.live ||= { round: 'hr', len: 'quick', recent: [], scores: [], last: null });
   let ai = false;         // can this visitor use the AI coach right now
-  let coach = { ai: false }, selling = false; // the coach's status, and is the pass on sale
+  let coach = { ai: false }, selling = false; // the coach's status, and is the pack on sale
+  const AI_PLANS = ['pass', 'pack'];
   let run = 0;            // changes when an interview starts or stops, so old steps give up
   let early = false;      // they tapped the mic before the interviewer finished speaking
   let act = null;         // the open answer: { finish(cmd), mode() }
@@ -56,9 +57,10 @@ export function initLive({ store, keep, chips }) {
     $('#lProjRow').hidden = !p || L.len !== 'full';
     $('#lProjName').textContent = p;
     $('#lAiRow').hidden = !ai;
-    $('#lAiLeft').textContent = coach.left ? ` (${coach.left} of ${coach.cap} left on your pass)` : '';
-    $('#lAiPass').hidden = !coach.ai || ai || (coach.left == null && !selling);
-    $('#lAiPass').innerHTML = coach.left === 0 ? `You've used all ${coach.cap} AI interviews on your pass. The instant review is still free, as often as you like.` : `Want an AI coach to read your answers? The <a href="/practice/">Job Hunt Pass</a> includes ${coach.cap || PASS_INTERVIEWS} AI-coached interviews for ₹${PASS_PRICE_INR}.`;
+    $('#lAiLeft').textContent = coach.left ? ` (${coach.left} of ${coach.cap} left)` : '';
+    $('#lBuyBox').hidden = !selling || ai;
+    $('#lRestore').hidden = !selling;
+    drawOffers();
     $('#lNoMic').hidden = canListen;
     $('#lPast').hidden = !L.scores.length;
     $('#lPast').innerHTML = L.scores.length ? `Your last scores: ${L.scores.slice(-4).map((s) => `<b>${s.r}</b> ${esc(s.name || nameOf(s.id))}`).join(' · ')}. ` : '';
@@ -184,7 +186,7 @@ export function initLive({ store, keep, chips }) {
 
     const [mic, sess] = await Promise.all([
       typing ? true : micOk(),
-      useAi ? post('start', { token: tokenFor('pass'), role: nameOf(id), questions: qs.map((q) => ({ id: q.id, title: q.title })) }).catch((e) => ({ err: e.message })) : null,
+      useAi ? post('start', { tokens: tokensFor(AI_PLANS), role: nameOf(id), questions: qs.map((q) => ({ id: q.id, title: q.title })) }).catch((e) => ({ err: e.message })) : null,
     ]);
     if (me !== run) return;
     let note = '';
@@ -260,6 +262,7 @@ export function initLive({ store, keep, chips }) {
     show('lDone');
     const out = $('#lDone');
     out.innerHTML = reportHtml(R, openAt);
+    drawOffers();
     out.querySelectorAll('[data-again]').forEach((b) => { b.onclick = () => { const n = +b.dataset.again, a = R.answers[n]; start([{ ...question(a.id, a.title), stage: a.stage }], { only: n }); }; });
     $('#lNew').onclick = () => { hush(); show('lSetup'); drawSetup(); $('#lSetup').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
     $('#lHear').onclick = () => speak(`You scored ${R.readiness} out of 100. ${R.summary} ${R.focus.length ? `First thing to work on: ${R.focus[0].area}. ${R.focus[0].how}` : ''}`);
@@ -277,12 +280,32 @@ export function initLive({ store, keep, chips }) {
   }
 
   async function checkCoach() {
+    const [c, p] = await Promise.all([post('status', { tokens: tokensFor(AI_PLANS) }).catch(() => ({ ai: false })), payStatus()]);
+    coach = c;
+    ai = !!c.ai && (c.left > 0 || (c.left == null && c.free));
+    selling = p.enabled && p.plans.includes('pack');
+    drawSetup();
+  }
+
+  /* ---------- the AI interview pack ---------- */
+  /** Fill every offer on the page: before an interview while it's on sale, and after a review. */
+  function drawOffers() {
+    document.querySelectorAll('[data-offer]').forEach((el) => {
+      el.hidden = ai;
+      el.innerHTML = ai ? '' : `<p class="kwh">AI coach</p><h4>Get a detailed AI review of your next interview</h4><p>${coach.left === 0 ? `You've used your ${coach.cap} AI interviews. ` : ''}The coach reads what you actually said, asks about it, checks your facts and rewrites your answers. The review here stays free.</p>
+<div class="row"><button class="btn acc" type="button" data-pack${selling ? '' : ' disabled'}>${selling ? `${PACK_INTERVIEWS} AI interviews, ₹${PACK_PRICE_INR}` : `${PACK_INTERVIEWS} for ₹${PACK_PRICE_INR} · Coming soon`}</button><a class="btn ghost" href="/pricing/">Compare plans</a></div><p class="status" role="status"></p>`;
+      const b = el.querySelector('[data-pack]');
+      if (b) b.onclick = () => buyPack(b, el.querySelector('.status'));
+    });
+  }
+  async function buyPack(b, out) {
+    b.disabled = true; out.textContent = '';
     try {
-      coach = await post('status', { token: tokenFor('pass') });
-      ai = !!coach.ai && (coach.left > 0 || (coach.left == null && coach.free));
-      if (coach.ai && !ai) selling = (await payStatus()).plans.includes('pass');
-      drawSetup();
-    } catch { /* AI coach is off */ }
+      await buy('pack', loadResume().p);
+      await checkCoach();
+      $('#lNew')?.click();
+      $('#lPlanMsg').textContent = `Your AI interviews are ready: ${coach.left ?? PACK_INTERVIEWS} left.`;
+    } catch (e) { b.disabled = false; if (!e?.closed) out.textContent = e.message; }
   }
 
   /* ---------- events ---------- */
@@ -302,6 +325,10 @@ export function initLive({ store, keep, chips }) {
   const openJob = () => { if (!$('#prepTabs').hidden) { L.round = 'job'; keep(); show('lSetup'); drawSetup(); $('#tabLive').click(); $('#lJob').scrollIntoView({ block: 'center' }); } };
   addEventListener('hashchange', () => { if (location.hash === '#job') openJob(); });
   $('#lPromo').onclick = (e) => { e.preventDefault(); openJob(); $('#lJob [data-p=file]').focus({ preventScroll: true }); };
+  $('#lPidGo').onclick = async () => {
+    const out = $('#lPlanMsg'); out.textContent = 'Checking…';
+    try { const plan = await restore($('#lPid').value); await checkCoach(); out.textContent = AI_PLANS.includes(plan) ? `Unlocked. You have ${coach.left ?? 0} AI interviews left.` : 'That payment unlocked premium templates, not AI interviews.'; } catch (e) { out.textContent = e.message; }
+  };
   $('#lNext').onclick = () => act?.finish();
   $('#lRepeat').onclick = () => act?.finish('repeat');
   $('#lSkip').onclick = () => act?.finish('skip');
@@ -328,6 +355,7 @@ ${R.note ? `<p class="note">${esc(R.note)}</p>` : ''}
 <div class="rgrid"><div class="rbox"><p class="kwh">Your ratings</p><ul class="lmeters">${Object.keys(AREAS).filter((k) => R.areas[k] != null).map((k) => meter(k, R.areas[k])).join('')}</ul></div>
 <div class="rbox"><p class="kwh">What you did well</p>${R.strengths.length ? `<ul class="rok">${R.strengths.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>` : '<p class="lfirst">You finished a full round out loud. Most people never practise that part.</p>'}<p class="kwh">How you sounded</p><p class="lfirst">${esc(facts.join(' · '))}</p></div></div>
 ${R.focus.length ? `<p class="kwh">What to work on next</p><ol class="focus">${R.focus.map((f) => `<li><b>${esc(f.area)}</b><p>${esc(f.why)}</p><p class="how">${esc(f.how)}</p></li>`).join('')}</ol>` : ''}
+<div class="loffer" data-offer hidden></div>
 <p class="kwh">Answer by answer</p><div class="alist">${R.answers.map((a, i) => `<details class="arow"${i === openAt ? ' open' : ''}><summary><span class="aq"><small>${esc(a.stage)}</small>${esc(a.q)}</span><span class="as"><span class="sbar" aria-hidden="true"><i style="width:${a.score * 10}%"></i></span><b>${a.score}/10</b></span></summary>
 <div class="abody"><p class="mine"><b>What it checks:</b> ${esc(a.checks)}</p>${a.before != null ? `<p class="lbefore">Second try: ${a.before} before, ${a.score} now.</p>` : a.quick ? '<p class="lbefore">Second try, scored by the instant review.</p>' : ''}
 <p class="mine"><b>You said:</b> ${esc(a.answer) || 'nothing this time.'}</p>${a.follow ? `<p class="mine"><b>Follow-up:</b> ${esc(a.follow.q)}<br><b>You said:</b> ${esc(a.follow.text)}</p>` : ''}

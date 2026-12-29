@@ -1,6 +1,7 @@
 node_modules/
 dist/
 public/ocr/
+.private/
 .netlify/
 .DS_Store
 *.log
