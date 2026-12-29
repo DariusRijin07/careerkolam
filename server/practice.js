@@ -8,7 +8,7 @@
  *   PRACTICE_KV         a KV namespace binding, used to count tests per pass and hold questions
  *   ANTHROPIC_MODEL     optional, default claude-sonnet-5-5
  *   PRACTICE_EFFORT     optional, low | medium | high, default medium
- *   PRACTICE_PER_PASS   optional, tests allowed per pass, default 8 (see README for cost per test)
+ *   PRACTICE_PER_PASS   optional, tests allowed per pass, default 5 (see README for cost per test)
  *   FREE_MODEL          optional, model for free previews, default the same as ANTHROPIC_MODEL
  *   FREE_PER_DAY        optional, free previews per visitor (by hashed IP) per day, default 1; 0 turns them off
  *   FREE_DAILY_CAP      optional, free previews for the whole site per day, default 50
@@ -24,7 +24,7 @@ export const MODEL = 'claude-sonnet-5-5';
 const N_QUESTIONS = 8;
 const LIMITS = { jd: [150, 9000], answer: 3000, role: 120 };
 
-export const perPass = (env) => Math.max(1, Number(env.PRACTICE_PER_PASS) || 8);
+export const perPass = (env) => Math.max(1, Number(env.PRACTICE_PER_PASS) || 5);
 export const FREE_QUESTIONS = 2;
 export const freeReady = (env) => !!(env.ANTHROPIC_API_KEY && env.PRACTICE_KV) && Number(env.FREE_PER_DAY ?? 1) > 0;
 export const practiceReady = (env) => !!(env.ANTHROPIC_API_KEY && env.PRACTICE_KV && payOn(env));

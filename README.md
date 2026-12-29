@@ -130,7 +130,7 @@ live Job Hunt Pass, so payments must be set up first.
 5. Deploy again with the Wrangler command below.
 
 Optional settings: `ANTHROPIC_MODEL` (default `claude-sonnet-5-5`), `PRACTICE_EFFORT` (`low`, `medium`
-or `high`, default `medium`) and `PRACTICE_PER_PASS` (tests per pass, default 8).
+or `high`, default `medium`) and `PRACTICE_PER_PASS` (tests per pass, default 5).
 
 **Free preview.** Anyone can try 2 of the 8 questions and get an early read (a partial score, one fix
 per answer and the titles of their 3 focus areas). The rest of the report is locked until they buy the
@@ -149,8 +149,8 @@ first week of usage in the Claude Console.
 
 | Model | Price per million tokens (in / out) | About per test | Notes |
 | --- | --- | --- | --- |
-| `claude-sonnet-5-5` (default, chosen Dec 20) | $2 / $10 | $0.10 a full test, about $0.04 a free preview | a fully used ₹149 pass (8 tests, 5 AI interviews) costs about ₹90 in AI, estimated |
-| `claude-opus-5-5` | $4 / $20 | $0.20 | Richer feedback; keep `PRACTICE_PER_PASS` at about 5 |
+| `claude-sonnet-5-5` (default, chosen Dec 20) | $2 / $10 | $0.10 a full test, about $0.04 a free preview | a fully used ₹149 pass (5 tests, 5 AI interviews) costs about ₹65 in AI, estimated |
+| `claude-opus-5-5` | $4 / $20 | $0.20 | Richer feedback; lower `PRACTICE_PER_PASS` to about 3 |
 | `claude-haiku-5-5` | $0.10 / $0.50 | under $0.01 | Lowest cost; lets you raise the limit a lot |
 
 If a request is declined for safety reasons, the API retries it on a fallback model it picks
