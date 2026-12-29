@@ -11,7 +11,7 @@ It has a Tamil heritage look (kolam patterns, Tamil section labels) in the Style
 - **Job post check**: match score with must-have vs nice-to-have skills, plus percentage, CGPA, batch-year, location and experience checks
 - **Job practice** (`/practice/`, Job Hunt Pass): 8 questions from any job post, answered on the site, then a readiness score, feedback and a stronger version of each answer, and a 7-day plan. No selected or rejected wording anywhere.
 - **Interview practice** (`/interview/`): timed 10-question tests (aptitude, reasoning, verbal, SQL and data, Python) with explanations, and a **live spoken interview** (HR, data analyst, software, recruiter, or built from the skills in a pasted job description). The interviewer asks out loud, listens, waits until you press Send (or a long pause in hands-free), reacts to what you said, asks a follow-up, then gives a readiness score, four ratings, fixes and a stronger version of each answer. It uses the browser's own voices and speech recognition, with typing as the fallback.
-- **Payments** with Razorpay for the Pro templates (₹49). They switch on by themselves once the Razorpay keys are added in Cloudflare (below). The 30-day Job Hunt Pass (₹99) is on the pricing page as coming soon.
+- **Payments** with Razorpay for the Pro templates (₹49). They switch on by themselves once the Razorpay keys are added in Cloudflare (below). The 30-day Job Hunt Pass (₹149) is on the pricing page as coming soon.
 - **Motion**: page cross-fades, the headline rising in word by word, a pinned scroll story (notes become a resume, then a job match, then interview practice), a statement that lights up word by word as you scroll, count-up numbers, sections gliding in, the hero kolam drawing itself and drifting, a tilting hero resume and a template fan. Only transforms and opacity move, scroll work runs once per frame and only while a scene is on screen, and all of it turns off for visitors who set reduced motion.
 
 There's no account. The resume stays in the visitor's browser (`localStorage`). The only server code is
@@ -33,7 +33,8 @@ loads only when someone presses Pay.
 5. When Razorpay approves live payments, swap both values for the live key (`rzp_live_...`) and deploy again.
 
 Keep automatic capture switched on in Razorpay, which is its default: the site only unlocks orders
-Razorpay reports as paid. To sell the Job Hunt Pass later, add `PAID_PLANS` = `pro,pass` once its features exist.
+Razorpay reports as paid. To sell the Job Hunt Pass later, add `PAID_PLANS` = `pro,pass`. It only goes on
+sale once job practice and the live interview's AI coach are both switched on, since the pass includes both.
 
 ## Run it locally
 
@@ -125,7 +126,7 @@ live Job Hunt Pass, so payments must be set up first.
 3. In the `careerkolam` Pages project, Settings, then Bindings: add a KV binding named
    `PRACTICE_KV` pointing to that namespace.
 4. In Settings, then Variables and Secrets, add `ANTHROPIC_API_KEY` as an encrypted Secret, and set
-   `PAID_PLANS` to `pro,pass` so the pass goes on sale.
+   `PAID_PLANS` to `pro,pass`. The pass goes on sale once `LIVE_AI` is `on` too (next section).
 5. Deploy again with the Wrangler command below.
 
 Optional settings: `ANTHROPIC_MODEL` (default `claude-sonnet-5-5`), `PRACTICE_EFFORT` (`low`, `medium`
@@ -148,7 +149,7 @@ first week of usage in the Claude Console.
 
 | Model | Price per million tokens (in / out) | About per test | Notes |
 | --- | --- | --- | --- |
-| `claude-sonnet-5-5` (default, chosen Dec 20) | $2 / $10 | $0.10 a full test, about $0.04 a free preview | 8 tests per ₹99 pass keeps you above cost |
+| `claude-sonnet-5-5` (default, chosen Dec 20) | $2 / $10 | $0.10 a full test, about $0.04 a free preview | a fully used ₹149 pass (8 tests, 5 AI interviews) costs about ₹90 in AI, estimated |
 | `claude-opus-5-5` | $4 / $20 | $0.20 | Richer feedback; keep `PRACTICE_PER_PASS` at about 5 |
 | `claude-haiku-5-5` | $0.10 / $0.50 | under $0.01 | Lowest cost; lets you raise the limit a lot |
 
@@ -162,10 +163,13 @@ answer makes, examples, numbers, length, pace and filler words. It can't judge w
 With the AI coach on, Claude reads each answer, asks the follow-up and writes the review
 (`server/live.js`, `functions/api/live/`). If it's slow or fails, the instant version takes over.
 
-It needs `ANTHROPIC_API_KEY` and `PRACTICE_KV` from the section above, but not payments. Then add
+It comes with the Job Hunt Pass and needs `ANTHROPIC_API_KEY` and `PRACTICE_KV` from the section above. Then add
 `LIVE_AI` = `on` and deploy. It stays off until you do, because every AI interview uses API credit: one
-small call per answer plus one longer call for the review. Limits: `LIVE_PER_DAY` (per visitor, default 1)
-and `LIVE_DAILY_CAP` (whole site, default 30).
+small call per answer (Claude Haiku 5.5, or `LIVE_MODEL`) plus one longer call for the review (`ANTHROPIC_MODEL`).
+
+- `LIVE_PER_PASS`: AI interviews on each pass, default 5. One is counted at the first answer, and given back if the review fails.
+- `LIVE_PER_DAY`: free AI interviews per visitor per day without a pass. Default 0, so only pass holders use credit.
+- `LIVE_DAILY_CAP`: the most free AI interviews for the whole site per day, default 30.
 
 ## Put it online (Cloudflare Pages, like StyleForge)
 

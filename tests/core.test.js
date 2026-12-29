@@ -375,10 +375,13 @@ describe('payments (server)', () => {
 
   it('keeps prices on the server and only sells Pro by default', () => {
     expect(PLANS.pro.amount).toBe(4900);
-    expect(PLANS.pass).toMatchObject({ amount: 9900, days: 30 });
+    expect(PLANS.pass).toMatchObject({ amount: 14900, days: 30 });
     expect(enabled({})).toBe(false);
     expect(onSale(env)).toEqual(['pro']);
-    expect(onSale({ ...env, PAID_PLANS: 'pro, pass, junk' })).toEqual(['pro', 'pass']);
+    expect(onSale({ ...env, PAID_PLANS: 'pro, pass, junk' })).toEqual(['pro']); // nothing behind the pass yet
+    const on = { ...env, PAID_PLANS: 'pro, pass, junk', ANTHROPIC_API_KEY: 'k', PRACTICE_KV: {} };
+    expect(onSale(on)).toEqual(['pro']); // AI interviews still off
+    expect(onSale({ ...on, LIVE_AI: 'on' })).toEqual(['pro', 'pass']);
   });
 
   it('checks the Razorpay signature', async () => {
@@ -626,7 +629,7 @@ import { SKILLS, ALIKE } from '../src/skillbank.js';
 import { SK } from '../src/skills.js';
 import { details, respond, react, newMemo } from '../src/livetalk.js';
 import { joinResults, pickVoice } from '../src/voice.js';
-import { startLive, turnLive, reviewLive, liveReady } from '../server/live.js';
+import { liveStatus, startLive, turnLive, reviewLive, liveReady } from '../server/live.js';
 
 describe('live interview', () => {
   const ids = ROUNDS.flatMap((r) => r.qs.map((_, i) => `${r.id}.${i}`));
@@ -771,7 +774,7 @@ describe('live interview AI coach (server)', () => {
   const kv = () => { const m = new Map(); return { m, get: async (k) => m.get(k) ?? null, put: async (k, v) => { m.set(k, v); } }; };
   const reply = (obj) => new Response(JSON.stringify({ id: 'm', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(obj) }], usage: { input_tokens: 1, output_tokens: 1 } }), { headers: { 'content-type': 'application/json' } });
   const req = (ip) => ({ headers: { get: () => ip } });
-  const make = (o) => ({ ANTHROPIC_API_KEY: 'sk-test', LIVE_AI: 'on', PRACTICE_KV: kv(), ...o });
+  const make = (o) => ({ ANTHROPIC_API_KEY: 'sk-test', LIVE_AI: 'on', LIVE_PER_DAY: '1', PRACTICE_KV: kv(), ...o });
   const qs = { role: 'HR round', questions: [{ id: 'hr.0' }, { id: 'project', title: 'Sales dashboard' }] };
 
   it('stays off until the owner switches it on, and only takes our questions', async () => {
@@ -786,6 +789,32 @@ describe('live interview AI coach (server)', () => {
     await expect(startLive(env, qs, req('1'))).rejects.toThrow(/today's AI review/);
     await startLive(env, qs, req('2'));
     await expect(startLive(env, qs, req('3'))).rejects.toThrow(/full for today/);
+  });
+
+  it('gives each pass 5 AI interviews, counted only when used and returned if the review fails', async () => {
+    const secret = 'shh', env = make({ LIVE_PER_DAY: undefined, RAZORPAY_KEY_SECRET: secret }), real = globalThis.fetch;
+    const token = await makeToken(secret, { plan: 'pass', paymentId: 'pay_7' });
+    const left = async () => (await (await liveStatus(env, { token })).json()).left;
+    const open = async () => (await (await startLive(env, { ...qs, token }, req('1'))).json()).sid;
+    const sent = []; let fail = false;
+    globalThis.fetch = async (u, init) => { const b = JSON.parse(init.body); sent.push(b); if (fail) return new Response('{"type":"error","error":{"type":"invalid_request_error","message":"x"}}', { status: 400 }); return reply(b.max_tokens > 5000 ? { readiness: 50, summary: 's', areas: {}, strengths: [], focus: [], answers: [] } : { reply: 'r', follow_up: '' }); };
+    try {
+      await expect(startLive(env, qs, req('1'))).rejects.toThrow(/Job Hunt Pass/);
+      await expect(startLive(env, { ...qs, token: await makeToken(secret, { plan: 'pro', paymentId: 'pay_8' }) }, req('1'))).rejects.toThrow(/Job Hunt Pass/);
+      await expect(startLive({ ...env, RAZORPAY_KEY_SECRET: undefined }, { ...qs, token: await makeToken(undefined, { plan: 'pass', paymentId: 'pay_9' }) }, req('1'))).rejects.toThrow(/Job Hunt Pass/);
+      await open(); expect(await left()).toBe(5);
+      const sid = await open();
+      await turnLive(env, { sid, i: 0, answer: 'a' }); await turnLive(env, { sid, i: 1, answer: 'b' });
+      expect(await left()).toBe(4);
+      const turns = [{ answer: 'a' }, { answer: 'b' }];
+      fail = true; await expect(reviewLive(env, { sid, turns })).rejects.toThrow(); expect(await left()).toBe(5);
+      fail = false; expect((await reviewLive(env, { sid, turns })).status).toBe(200); expect(await left()).toBe(4);
+      expect(sent[0].model).toBe('claude-haiku-5-5'); expect(sent[0].fallbacks).toBeUndefined();
+      expect(sent.at(-1)).toMatchObject({ model: 'claude-sonnet-5-5', fallbacks: 'default' });
+      for (let n = 0; n < 4; n++) await turnLive(env, { sid: await open(), i: 0, answer: 'a' });
+      expect(await left()).toBe(0);
+      await expect(open()).rejects.toThrow(/all 5 AI interviews/);
+    } finally { globalThis.fetch = real; }
   });
 
   it('reads each answer once, then writes one review with clamped scores', async () => {

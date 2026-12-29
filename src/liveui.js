@@ -9,6 +9,8 @@ import { load as loadResume } from './state.js';
 import { LENGTHS, AREAS, plan, question, analyse, followUp, command, review, shown, keyOf } from './live.js';
 import { respond, react, bridge, newMemo } from './livetalk.js';
 import { readJob } from './livejob.js';
+import { payStatus, tokenFor } from './pay.js';
+import { PASS_PRICE_INR, PASS_INTERVIEWS } from './config.js';
 import { canListen, speak, hush, prime, listen, glue, setMuted } from './voice.js';
 
 const WAIT = 8000, COUNT = 5000; // hands-free: quiet time before the countdown, then the countdown
@@ -21,7 +23,8 @@ const TALK = [{ id: 'tap', name: 'Tap the mic' }, { id: 'free', name: 'Hands-fre
 const JOB = { id: 'job', name: 'My job description' };
 export function initLive({ store, keep, chips }) {
   const L = (store.live ||= { round: 'hr', len: 'quick', recent: [], scores: [], last: null });
-  let ai = false;         // is the AI coach switched on for the site
+  let ai = false;         // can this visitor use the AI coach right now
+  let coach = { ai: false }, selling = false; // the coach's status, and is the pass on sale
   let run = 0;            // changes when an interview starts or stops, so old steps give up
   let early = false;      // they tapped the mic before the interviewer finished speaking
   let act = null;         // the open answer: { finish(cmd), mode() }
@@ -49,6 +52,9 @@ export function initLive({ store, keep, chips }) {
     $('#lProjRow').hidden = !p || L.len !== 'full';
     $('#lProjName').textContent = p;
     $('#lAiRow').hidden = !ai;
+    $('#lAiLeft').textContent = coach.left ? ` (${coach.left} of ${coach.cap} left on your pass)` : '';
+    $('#lAiPass').hidden = !coach.ai || ai || (coach.left == null && !selling);
+    $('#lAiPass').innerHTML = coach.left === 0 ? `You've used all ${coach.cap} AI interviews on your pass. The instant review is still free, as often as you like.` : `Want an AI coach to read your answers? The <a href="/practice/">Job Hunt Pass</a> includes ${coach.cap || PASS_INTERVIEWS} AI-coached interviews for ₹${PASS_PRICE_INR}.`;
     $('#lNoMic').hidden = canListen;
     $('#lPast').hidden = !L.scores.length;
     $('#lPast').innerHTML = L.scores.length ? `Your last scores: ${L.scores.slice(-4).map((s) => `<b>${s.r}</b> ${esc(s.name || nameOf(s.id))}`).join(' · ')}. ` : '';
@@ -174,7 +180,7 @@ export function initLive({ store, keep, chips }) {
 
     const [mic, sess] = await Promise.all([
       typing ? true : micOk(),
-      useAi ? post('start', { role: nameOf(id), questions: qs.map((q) => ({ id: q.id, title: q.title })) }).catch((e) => ({ err: e.message })) : null,
+      useAi ? post('start', { token: tokenFor('pass'), role: nameOf(id), questions: qs.map((q) => ({ id: q.id, title: q.title })) }).catch((e) => ({ err: e.message })) : null,
     ]);
     if (me !== run) return;
     let note = '';
@@ -241,6 +247,7 @@ export function initLive({ store, keep, chips }) {
     L.recent = [...L.recent, ...turns.map((t) => keyOf(t.q))].slice(-24);
     L.last = R; keep();
     drawReport(R);
+    if (sid) checkCoach();
     speak(`That's the end of the interview. Well done. You scored ${R.readiness} out of 100. ${R.summary}`);
   }
 
@@ -263,6 +270,15 @@ export function initLive({ store, keep, chips }) {
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'The AI coach is busy.');
     return j;
+  }
+
+  async function checkCoach() {
+    try {
+      coach = await post('status', { token: tokenFor('pass') });
+      ai = !!coach.ai && (coach.left > 0 || (coach.left == null && coach.free));
+      if (coach.ai && !ai) selling = (await payStatus()).plans.includes('pass');
+      drawSetup();
+    } catch { /* AI coach is off */ }
   }
 
   /* ---------- events ---------- */
@@ -300,7 +316,7 @@ export function initLive({ store, keep, chips }) {
 
   drawKolam($('#lOrb'), { n: 5, gap: 40, off: 20 });
   drawKolam($('#lWaitKolam'), { n: 5, gap: 40, off: 20 });
-  fetch('/api/live/status', { cache: 'no-store' }).then((r) => r.json()).then((s) => { ai = !!s.ai; drawSetup(); }).catch(() => { /* AI coach is off */ });
+  checkCoach();
   drawSetup();
   if (location.hash === '#job') openJob();
 }

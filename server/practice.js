@@ -93,14 +93,14 @@ const GRADE_SCHEMA = {
 /* ---------- Claude calls ---------- */
 const client = (env, o) => new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 2, timeout: 90_000, ...o });
 
-/** One structured answer from Claude. `net` can override the timeout and retries for quick calls. */
-export async function ask(env, prompt, schema, maxTokens, { free = false, net = {} } = {}) {
+/** One structured answer from Claude. `net` can override the timeout and retries, and `use` the model, for quick calls. */
+export async function ask(env, prompt, schema, maxTokens, { free = false, net = {}, use = '' } = {}) {
+  const model = use || (free && env.FREE_MODEL) || env.ANTHROPIC_MODEL || MODEL;
   const res = await client(env, net).beta.messages.create({
-    model: (free && env.FREE_MODEL) || env.ANTHROPIC_MODEL || MODEL,
+    model,
     max_tokens: maxTokens,
-    // On a safety decline, the API retries on a fallback model it picks; see the README.
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
+    // On a safety decline, the API retries on a fallback model it picks; see the README. Haiku has none.
+    ...(/haiku/.test(model) ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }),
     // Free previews think less, to keep their cost low.
     output_config: { effort: free ? 'low' : env.PRACTICE_EFFORT || 'medium', format: { type: 'json_schema', schema } },
     system: SYSTEM,
