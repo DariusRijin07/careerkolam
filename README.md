@@ -61,7 +61,7 @@ Then open http://localhost:5173.
 | Address | File | What it is |
 | --- | --- | --- |
 | `/` | `index.html` | Home: what CareerKolam does, how to pass ATS |
-| `/build/` | `build/index.html` | Resume builder as a step-by-step wizard (`src/wizard.js`, `src/wizard.css`): left side menu that opens and closes, three ways in (step by step, quick build from pasted text, just download), a separate Download step for the PDF, live preview, resume health, and a "show everything on one page" switch |
+| `/build/` | `build/index.html` | Resume builder, one short step at a time (`src/wizard.js`, `src/wizard.css`): You, Education, Skills, Projects, Extras, Download. A kolam thread shows progress and jumps to any step. New visitors start with an empty form, or paste an old resume. Live preview beside the form, or behind a Preview button on phones |
 | `/job-match/` | `job-match/index.html` | Check the saved resume against a job post |
 | `/interview/` | `interview/index.html` | Practice tests and mock interview |
 | `/pricing/` | `pricing/index.html` | Free plan, Pro templates, Job Hunt Pass |
