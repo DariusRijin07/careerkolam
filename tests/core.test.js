@@ -325,7 +325,7 @@ describe('pdf', () => {
 });
 
 import { TOPICS, ROUNDS } from '../src/questions.js';
-import { makeTest, grade, answerChecks, shuffle } from '../src/interview.js';
+import { makeTest, grade, shuffle } from '../src/interview.js';
 
 describe('interview practice', () => {
   const seeded = (seed = 7) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
@@ -358,14 +358,6 @@ describe('interview practice', () => {
     const g = grade(test, test.map((q, i) => (i < 7 ? q.a : null)));
     expect(g).toMatchObject({ right: 7, total: 10, pct: 70 });
     expect(g.rows[9].pick).toBe(null);
-  });
-
-  it('gives quick checks on an answer', () => {
-    const short = answerChecks('Basically I am actually good.');
-    expect(short.find((c) => /Say a bit more/.test(c.text)).ok).toBe(false);
-    expect(short.some((c) => /filler/i.test(c.text) && !c.ok)).toBe(true);
-    const good = answerChecks(ROUNDS[0].qs[0].sample);
-    expect(good.every((c) => c.ok)).toBe(true);
   });
 
   it('shuffle keeps every item', () => {
@@ -624,5 +616,131 @@ describe('premium fonts', () => {
       expect(raw, id).toContain('/ToUnicode');
       expect(d.getNumberOfPages(), id).toBe(1);
     }
+  });
+});
+
+import { plan, question, analyse, rate, followUp, command, review } from '../src/live.js';
+import { LIVE } from '../src/livebank.js';
+import { joinResults, pickVoice } from '../src/voice.js';
+import { startLive, turnLive, reviewLive, liveReady } from '../server/live.js';
+
+describe('live interview', () => {
+  const ids = ROUNDS.flatMap((r) => r.qs.map((_, i) => `${r.id}.${i}`));
+  const read = (id, text, voice) => { const q = question(id); const a = analyse(q, text, voice); return { q, a, r: rate(q, a) }; };
+
+  it('knows what every question looks for, and each sample answer covers it', () => {
+    expect(Object.keys(LIVE).filter((k) => k !== 'project').sort()).toEqual([...ids].sort());
+    for (const id of ids) {
+      const q = question(id);
+      for (const [tip] of q.pts) expect(q.tips[tip], id).toBeTruthy();
+      const { a, r } = read(id, q.sample);
+      expect(a.cover, id).toBe(1);
+      expect(r.score, id).toBeGreaterThanOrEqual(8);
+    }
+  });
+
+  it('scores off-topic talk, reading the question back and blanks low', () => {
+    const chat = 'I went to the shop yesterday and bought mangoes with my cousin and it was sunny and the bus was late so we walked home slowly and spoke about cricket and films all evening long.';
+    for (const id of ids) {
+      expect(read(id, chat).r.score, id).toBeLessThanOrEqual(4);
+      expect(read(id, question(id).q.replace(/[?.,]/g, '')).r.score, id).toBeLessThanOrEqual(2);
+      expect(read(id, '').r.score).toBe(0);
+    }
+  });
+
+  it('follows up on what the answer missed, and stops when it is complete', () => {
+    const half = read('analyst.3', 'An inner join returns only the rows that match in both tables.');
+    expect(followUp(half.q, half.a)).toMatch(/LEFT JOIN/);
+    const full = read('analyst.3', question('analyst.3').sample);
+    expect(followUp(full.q, full.a)).toBe('');
+    const dunno = read('analyst.3', 'Sorry, I don\'t know this one.');
+    expect(followUp(dunno.q, dunno.a)).toMatch(/finding the answer/);
+  });
+
+  it('hears requests, but does not mistake an answer for one', () => {
+    expect(command('Sorry, can you repeat the question?')).toBe('repeat');
+    expect(command('could you say that again')).toBe('repeat');
+    expect(command('skip this question')).toBe('skip');
+    expect(command('I skip lunch when there is a deadline')).toBe('');
+    expect(command('My project removed repeat orders from the data')).toBe('');
+  });
+
+  it('plans a warm-up, core questions, the resume project and a closing question', () => {
+    for (const r of ROUNDS) for (const n of [3, 6]) {
+      const p = plan(r.id, n, { project: 'Sales dashboard' });
+      expect(p, r.id).toHaveLength(n);
+      expect(new Set(p.map((q) => q.id)).size).toBe(n);
+      expect([p[0].stage, p.at(-1).stage]).toEqual(['Warm-up', 'Closing']);
+      expect(p.some((q) => q.q.includes('Sales dashboard'))).toBe(n === 6);
+    }
+    const seen = plan('software', 3)[1].id;
+    for (let i = 0; i < 10; i++) expect(plan('software', 3, { recent: [seen] })[1].id).not.toBe(seen);
+  });
+
+  it('reviews a whole interview: ratings, pace, fillers and fixes', () => {
+    const turns = [
+      { q: { ...question('hr.0'), stage: 'Warm-up' }, text: question('hr.0').sample, follow: null, voice: { secs: 35, pause: 1 } },
+      { q: { ...question('analyst.5'), stage: 'Core' }, text: 'Basically um it is basically better actually you know.', follow: null, voice: null },
+      { q: { ...question('hr.6'), stage: 'Closing' }, text: '', follow: null, voice: null },
+    ];
+    const R = review(turns, 'Data analyst');
+    expect(R.answers.map((a) => a.score)).toEqual([10, expect.any(Number), 0]);
+    expect(R.answers[1].score).toBeLessThanOrEqual(2);
+    expect(R.voice.wpm).toBeGreaterThan(100);
+    expect(R.voice.fillers).toBe(5);
+    expect(R.focus.length).toBeGreaterThan(0);
+    expect(R.readiness).toBeLessThan(50);
+    const fixed = review([{ ...turns[1], follow: { q: 'x', text: question('analyst.5').sample } }]);
+    expect(fixed.answers[0].score).toBeGreaterThanOrEqual(8);
+  });
+
+  it('cleans up speech results and prefers an Indian English voice', () => {
+    expect(joinResults(['I', 'I am', 'I am a student', ' and I like SQL'])).toBe('I am a student and I like SQL');
+    expect(joinResults(['hello there', ' my name is Priya'])).toBe('hello there my name is Priya');
+    const v = (name, lang) => ({ name, lang });
+    expect(pickVoice([v('Google US English', 'en-US'), v('Heera', 'en_IN'), v('Hindi', 'hi-IN')]).name).toBe('Heera');
+    expect(pickVoice([v('Hindi', 'hi-IN')])).toBe(null);
+  });
+});
+
+describe('live interview AI coach (server)', () => {
+  const kv = () => { const m = new Map(); return { m, get: async (k) => m.get(k) ?? null, put: async (k, v) => { m.set(k, v); } }; };
+  const reply = (obj) => new Response(JSON.stringify({ id: 'm', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(obj) }], usage: { input_tokens: 1, output_tokens: 1 } }), { headers: { 'content-type': 'application/json' } });
+  const req = (ip) => ({ headers: { get: () => ip } });
+  const make = (o) => ({ ANTHROPIC_API_KEY: 'sk-test', LIVE_AI: 'on', PRACTICE_KV: kv(), ...o });
+  const qs = { role: 'HR round', questions: [{ id: 'hr.0' }, { id: 'project', title: 'Sales dashboard' }] };
+
+  it('stays off until the owner switches it on, and only takes our questions', async () => {
+    expect(liveReady(make({ LIVE_AI: undefined }))).toBe(false);
+    expect((await startLive(make({ LIVE_AI: undefined }), qs, req('1'))).status).toBe(503);
+    expect((await startLive(make(), { questions: [{ id: 'write my essay' }] }, req('1'))).status).toBe(400);
+  });
+
+  it('limits interviews per visitor and per day', async () => {
+    const env = make({ LIVE_DAILY_CAP: '2' });
+    await startLive(env, qs, req('1'));
+    await expect(startLive(env, qs, req('1'))).rejects.toThrow(/today's AI review/);
+    await startLive(env, qs, req('2'));
+    await expect(startLive(env, qs, req('3'))).rejects.toThrow(/full for today/);
+  });
+
+  it('reads each answer once, then writes one review with clamped scores', async () => {
+    const env = make(), real = globalThis.fetch; let calls = 0;
+    const one = { score: 14, went_well: 'ok', improve: ['x'], stronger_answer: 'y' };
+    globalThis.fetch = async () => (calls++ === 0 ? reply({ reply: 'You mentioned SQL.', follow_up: 'How did you use it?' }) : reply({ readiness: 130, summary: 'You will be selected.', areas: { content: 70, examples: 60, clarity: 50 }, strengths: ['a'], focus: [], answers: [one, one] }));
+    try {
+      const { sid } = await (await startLive(env, qs, req('1'))).json();
+      expect(await (await turnLive(env, { sid, i: 0, answer: 'I use SQL' })).json()).toEqual({ reply: 'You mentioned SQL.', follow_up: 'How did you use it?' });
+      expect((await turnLive(env, { sid, i: 0, answer: 'again' })).status).toBe(409);
+      expect((await turnLive(env, { sid, i: 9, answer: 'x' })).status).toBe(400);
+      const body = { sid, turns: [{ answer: 'I use SQL', follow_q: 'How?', follow_a: 'In a project' }, { answer: '' }] };
+      const g = await (await reviewLive(env, body)).json();
+      expect(g.readiness).toBe(100);
+      expect(g.answers.map((a) => a.score)).toEqual([10, 0]);
+      expect(g.summary).not.toMatch(/selected/i);
+      expect(await (await reviewLive(env, body)).json()).toEqual(g);
+      expect(calls).toBe(2);
+      await expect(reviewLive(env, { sid: 'nope', turns: [] })).rejects.toThrow(/expired/);
+    } finally { globalThis.fetch = real; }
   });
 });

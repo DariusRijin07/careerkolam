@@ -4,7 +4,7 @@ import './common.js';
 import { esc } from './utils.js';
 import { load as loadResume } from './state.js';
 import { skillList } from './resume.js';
-import { $, ring } from './ui.js';
+import { $, ring, band } from './ui.js';
 import { unlocked, tokenFor, buy, restore } from './pay.js';
 import { SAMPLE_REPORT } from './practiceSample.js';
 import { PASS_PRICE_INR, PASS_DAYS } from './config.js';
@@ -18,7 +18,6 @@ let status = { enabled: false, passOnSale: false, free: false };
 const isFree = () => !!P.test?.free;
 
 const KIND = { technical: 'Technical', project: 'Your project', scenario: 'On the job', hr: 'HR' };
-export const band = (n) => (n >= 80 ? 'Interview ready' : n >= 60 ? 'Nearly there' : n >= 40 ? 'Building up' : 'Getting started');
 const words = (s) => (String(s).trim() ? String(s).trim().split(/\s+/).length : 0);
 
 /* ---------- views ---------- */

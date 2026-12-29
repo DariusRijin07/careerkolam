@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Interview practice for freshers: aptitude tests and mock interviews · CareerKolam</title>
-<meta name="description" content="Free aptitude, reasoning, verbal, SQL and Python practice tests with explanations, plus a mock HR and technical interview with sample answers for freshers in India.">
+<title>Live mock interview and aptitude tests for freshers · CareerKolam</title>
+<meta name="description" content="Free spoken mock interview for freshers in India: it asks out loud, listens, follows up and rates your answers. Plus aptitude, reasoning, verbal, SQL and Python tests.">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#000000">
 <link rel="canonical" href="https://careerkolam.pages.dev/interview/">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://careerkolam.pages.dev/interview/">
-<meta property="og:title" content="Interview practice for freshers: aptitude tests and mock interviews · CareerKolam">
-<meta property="og:description" content="Free aptitude, reasoning, verbal, SQL and Python practice tests with explanations, plus a mock HR and technical interview with sample answers for freshers in India.">
+<meta property="og:title" content="Live mock interview and aptitude tests for freshers · CareerKolam">
+<meta property="og:description" content="Free spoken mock interview for freshers in India: it asks out loud, listens, follows up and rates your answers. Plus aptitude, reasoning, verbal, SQL and Python tests.">
 <meta property="og:image" content="https://careerkolam.pages.dev/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -32,11 +32,38 @@
 <main id="main">
 <section class="band alt" id="prep"><div class="wrap">
 <span class="ta" lang="ta">நேர்காணல்</span><h2>Practice for your interview.</h2>
-<p class="sub">Timed tests on the topics fresher hiring tests usually cover, with an explanation for every answer. Then a mock interview: answer out loud or by typing, and compare with a strong sample answer.</p>
+<p class="sub">Sit a live interview: the interviewer asks out loud, listens to your answer, asks a follow-up, then rates you and shows what to fix. Or warm up with timed tests that explain every answer.</p>
 <a class="promo" href="/practice/"><span><b>New: practise for one exact job.</b> Paste a job post, answer 8 questions written for it, and get a readiness score with a 7-day plan.</span><span class="go">Try job practice &rarr;</span></a>
-<div class="seg" role="tablist" aria-label="Practice type"><button type="button" role="tab" id="tabTest" aria-selected="true" aria-controls="paneTest">Practice test</button><button type="button" role="tab" id="tabMock" aria-selected="false" aria-controls="paneMock" tabindex="-1">Mock interview</button></div>
+<div class="seg" role="tablist" aria-label="Practice type" id="prepTabs"><button type="button" role="tab" id="tabLive" aria-selected="true" aria-controls="paneLive">Live interview</button><button type="button" role="tab" id="tabTest" aria-selected="false" aria-controls="paneTest" tabindex="-1">Practice test</button></div>
 
-<div class="card prep" id="paneTest" role="tabpanel" aria-labelledby="tabTest">
+<div class="card prep" id="paneLive" role="tabpanel" aria-labelledby="tabLive">
+<div id="lSetup">
+<p class="kwh">Choose your interview</p><div class="chips" id="lRounds" role="radiogroup" aria-label="Interview"></div>
+<p class="kwh">Length</p><div class="chips" id="lLens" role="radiogroup" aria-label="Length"></div>
+<label class="check lcheck" id="lProjRow" hidden><input type="checkbox" id="lProj" checked> <span>Ask about my resume project: <b id="lProjName"></b></span></label>
+<label class="check lcheck" id="lAiRow" hidden><input type="checkbox" id="lAi" checked> <span>Use the AI coach <small>Sends your answers as text to Anthropic to write follow-ups and your review. Untick to keep the review on this device.</small></span></label>
+<div class="row"><button class="btn acc" type="button" id="lStart">Start the interview</button></div>
+<p class="note" id="lNoMic" hidden>This browser can't turn speech into text, so you'll type your answers. To speak them, open this page in Chrome, Edge or Safari.</p>
+<p class="note" id="lPast" hidden></p>
+<p class="note">Sit somewhere quiet, turn your sound on and allow the microphone. Your browser turns your voice into text, and may use its maker's speech service to do it. CareerKolam never receives the audio. <a href="/privacy/">Privacy</a></p>
+</div>
+<div id="lRun" hidden>
+<div class="qtop"><span id="lNum"></span><span><span id="lKind"></span> · <span id="lTime"></span></span></div>
+<div class="qbar"><i id="lBar"></i></div>
+<div id="lStage" data-phase="ready"><div class="lorb"><svg id="lOrb" aria-hidden="true"></svg></div><p class="lstate" id="lState" role="status"></p></div>
+<h3 class="qq" id="lText" tabindex="-1"></h3>
+<div class="lheard" id="lHeard" role="region" aria-label="What we heard" tabindex="0"></div>
+<textarea id="lAns" rows="5" aria-label="Your answer" placeholder="Type it the way you'd say it" hidden></textarea>
+<div class="lauto" id="lAuto" hidden><span id="lCount"></span><button class="btn line sm" type="button" id="lKeep">Wait, I'm not done</button></div>
+<div class="row"><button class="btn acc" type="button" id="lNext">Done answering</button><button class="btn line sm" type="button" id="lMode">Type instead</button></div>
+<div class="row"><button class="btn ghost" type="button" id="lRepeat">Repeat question</button><button class="btn ghost" type="button" id="lSkip">Skip</button><button class="btn ghost" type="button" id="lMute" aria-pressed="false">Turn voice off</button><button class="btn ghost" type="button" id="lEnd">End interview</button></div>
+<p class="status" id="lMsg" role="status"></p>
+</div>
+<div id="lWait" hidden><div class="waitbox"><svg class="wkolam" id="lWaitKolam" aria-hidden="true"></svg><p id="lWaitLine" role="status">Going over your answers…</p><p class="note">This usually takes under a minute.</p></div></div>
+<div id="lDone" hidden></div>
+</div>
+
+<div class="card prep" id="paneTest" role="tabpanel" aria-labelledby="tabTest" hidden>
 <div id="testSetup">
 <p class="kwh">Choose a topic</p><div class="chips" id="topicChips" role="radiogroup" aria-label="Topic"></div>
 <p class="kwh">Your best scores</p><p class="note" id="bestNote">No tests yet. Each one takes about 10 minutes.</p>
@@ -50,18 +77,6 @@
 <div class="row"><button class="btn line sm" type="button" id="qPrev">Back</button><button class="btn acc sm" type="button" id="qNext">Next</button><button class="btn ghost" type="button" id="qQuit">Stop test</button></div>
 </div>
 <div id="testDone" hidden aria-live="polite"></div>
-</div>
-
-<div class="card prep" id="paneMock" role="tabpanel" aria-labelledby="tabMock" hidden>
-<p class="kwh">Choose a round</p><div class="chips" id="roundChips" role="radiogroup" aria-label="Round"></div>
-<div class="qtop"><span id="mNum"></span></div>
-<div class="qbar"><i id="mBar"></i></div>
-<h3 class="qq" id="mText" tabindex="-1"></h3>
-<label for="mAns">Your answer. Say it out loud first, then type or speak it here.</label>
-<textarea id="mAns" rows="6" placeholder="Type your answer, or press Speak"></textarea>
-<div class="row"><button class="btn acc sm" type="button" id="mCheck">Check my answer</button><button class="btn line sm" type="button" id="mSpeak" hidden>Speak</button><button class="btn ghost" type="button" id="mNext">Next question</button></div>
-<p class="status" id="mMsg" role="status"></p>
-<div id="mOut" aria-live="polite"></div>
 </div>
 
 <p class="note">Every question here was written for CareerKolam. For questions written from one job post, with feedback on each answer, try <a href="/practice/">job practice</a>.</p>

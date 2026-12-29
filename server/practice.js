@@ -91,10 +91,11 @@ const GRADE_SCHEMA = {
 };
 
 /* ---------- Claude calls ---------- */
-const client = (env) => new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 2, timeout: 90_000 });
+const client = (env, o) => new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 2, timeout: 90_000, ...o });
 
-async function ask(env, prompt, schema, maxTokens, { free = false } = {}) {
-  const res = await client(env).beta.messages.create({
+/** One structured answer from Claude. `net` can override the timeout and retries for quick calls. */
+export async function ask(env, prompt, schema, maxTokens, { free = false, net = {} } = {}) {
+  const res = await client(env, net).beta.messages.create({
     model: (free && env.FREE_MODEL) || env.ANTHROPIC_MODEL || MODEL,
     max_tokens: maxTokens,
     // On a safety decline, the API retries on a fallback model it picks; see the README.
@@ -111,14 +112,14 @@ async function ask(env, prompt, schema, maxTokens, { free = false } = {}) {
   return JSON.parse(text);
 }
 
-class Coach extends Error { constructor(msg, status) { super(msg); this.status = status; } }
+export class Coach extends Error { constructor(msg, status) { super(msg); this.status = status; } }
 
 /* ---------- guards ---------- */
 const OUTCOME = /\b(you (will|would|might|may) (be|get) (selected|rejected|shortlisted|hired)|(selection|rejection) (chances?|likely)|chances? of (selection|getting (selected|hired)))\b/gi;
 /** Last line of defence for the "no outcome talk" rule. */
 export const softenOutcome = (s) => String(s).replace(OUTCOME, 'you can raise your readiness');
-const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(n) || 0)));
-const clip = (s, n) => String(s || '').slice(0, n);
+export const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(n) || 0)));
+export const clip = (s, n) => String(s || '').slice(0, n);
 export const id = () => [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 /** Check the pass and count one test against it. Returns the token payload. */
@@ -138,15 +139,19 @@ async function usePass(env, token) {
  * and the whole site gets FREE_DAILY_CAP a day, which caps what free previews can cost.
  */
 async function useFree(env, request) {
+  await countVisit(env, request, 'free', Number(env.FREE_PER_DAY ?? 1), Number(env.FREE_DAILY_CAP || 50), 'You\'ve used today\'s free preview. Come back tomorrow, or get the Job Hunt Pass for full tests now.', 'Free previews are full for today. Please try again tomorrow, or get the Job Hunt Pass for full tests now.');
+}
+
+/** Count one free use against the visitor's and the whole site's daily limits, under a key prefix. */
+export async function countVisit(env, request, prefix, perVisitor, cap, mineMsg, allMsg) {
   const day = new Date().toISOString().slice(0, 10);
   const ip = request?.headers?.get('CF-Connecting-IP') || 'unknown';
   const salt = env.RAZORPAY_KEY_SECRET || env.ANTHROPIC_API_KEY;
   const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${salt}:${day}:${ip}`)))].slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('');
-  const mine = `free:${day}:${hash}`, all = `free:${day}:all`;
-  const perVisitor = Number(env.FREE_PER_DAY ?? 1), cap = Number(env.FREE_DAILY_CAP || 50);
+  const mine = `${prefix}:${day}:${hash}`, all = `${prefix}:${day}:all`;
   const [m, a] = await Promise.all([env.PRACTICE_KV.get(mine), env.PRACTICE_KV.get(all)]);
-  if ((Number(m) || 0) >= perVisitor) throw new Coach('You\'ve used today\'s free preview. Come back tomorrow, or get the Job Hunt Pass for full tests now.', 429);
-  if ((Number(a) || 0) >= cap) throw new Coach('Free previews are full for today. Please try again tomorrow, or get the Job Hunt Pass for full tests now.', 429);
+  if ((Number(m) || 0) >= perVisitor) throw new Coach(mineMsg, 429);
+  if ((Number(a) || 0) >= cap) throw new Coach(allMsg, 429);
   await Promise.all([env.PRACTICE_KV.put(mine, String((Number(m) || 0) + 1), { expirationTtl: 2 * 86400 }), env.PRACTICE_KV.put(all, String((Number(a) || 0) + 1), { expirationTtl: 2 * 86400 })]);
 }
 

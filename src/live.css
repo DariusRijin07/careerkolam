@@ -1,0 +1,34 @@
+/* Live interview: the interviewer, the live transcript and the review meters. */
+#lStage{display:grid;justify-items:center;text-align:center;padding:10px 0 4px}
+.lorb{position:relative;width:148px;height:148px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 50% 40%,var(--glow),transparent 72%)}
+.lorb:before,.lorb:after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--g2);opacity:0}
+.lorb svg{width:112px;height:112px;transition:transform .5s cubic-bezier(.2,.8,.2,1),opacity .4s}
+.lorb .kl{fill:none;stroke:var(--g2);stroke-width:2.4}.lorb .kd{fill:var(--g1)}
+[data-phase=speaking] .lorb:before{animation:lping 1.8s ease-out infinite}
+[data-phase=speaking] .lorb:after{animation:lping 1.8s ease-out .9s infinite}
+[data-phase=speaking] .lorb svg{animation:lbreathe 1.2s ease-in-out infinite alternate}
+[data-phase=listening] .lorb:before{opacity:1;border-color:var(--good);border-width:3px}
+[data-phase=listening].beat .lorb svg{transform:scale(1.1)}
+[data-phase=thinking] .lorb svg,[data-phase=ready] .lorb svg{animation:spin 6s linear infinite;opacity:.7}
+[data-phase=typing] .lorb{width:84px;height:84px}[data-phase=typing] .lorb svg{width:64px;height:64px}
+@keyframes lping{from{transform:scale(.86);opacity:.7}to{transform:scale(1.22);opacity:0}}
+@keyframes lbreathe{to{transform:scale(1.06)}}
+.lstate{margin:12px 0 0;font-size:14px;font-weight:650;color:var(--mu)}
+[data-phase=listening] .lstate{color:var(--good)}
+#lText{max-width:30ch;min-height:2.7em;margin:14px auto 16px;text-align:center;font-size:clamp(21px,2.8vw,28px);text-wrap:balance}
+.lheard{min-height:112px;max-height:220px;overflow:auto;border:1px solid var(--fbd);border-radius:16px;background:var(--field);padding:14px 16px;font-size:16.5px}
+.lheard:empty:before{content:"Your words will appear here as you talk.";color:var(--mu)}
+.lauto{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin:10px 0 0;font-weight:600;font-variant-numeric:tabular-nums}
+.lauto[hidden]{display:none}
+#lRun .row{justify-content:center}
+.lcheck{margin-top:14px}
+.lmeters{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:10px}
+.lmeters li{display:grid;grid-template-columns:minmax(0,1fr) 40% 30px;gap:10px;align-items:center;font-size:14.5px}
+.lmeters i{height:8px;border-radius:9px;background:var(--bd);overflow:hidden}.lmeters i b{display:block;height:100%;background:var(--grad);border-radius:9px}
+.lmeters em{font-style:normal;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.lfirst{margin:6px 0 0;font-size:15px}
+.lbefore{font-weight:650;color:var(--ac);margin:8px 0}
+#lDone{scroll-margin-top:80px}#lDone .arow{scroll-margin-top:80px}#lDone h3:focus{outline:none}
+.lorb svg{border-radius:50%}
+#paneLive{scroll-margin-top:72px}#lRun .qtop{margin-top:0}
+@media(max-width:640px){#paneLive{scroll-margin-top:100px}.lorb{width:112px;height:112px}.lorb svg{width:86px;height:86px}#lText{min-height:0;margin:10px auto 12px}#lRun .row{gap:2px 10px;margin-top:8px}.lheard{min-height:92px;max-height:150px}}

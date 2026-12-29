@@ -1,0 +1,275 @@
+// The live interview on /interview/: the interviewer speaks each question, listens, reacts, asks a
+// follow-up, then shows a review. Logic is in live.js, voice in voice.js.
+import './live.css';
+import { esc, wc } from './utils.js';
+import { ROUNDS } from './questions.js';
+import { $, ring, band } from './ui.js';
+import { drawKolam } from './kolam.js';
+import { load as loadResume } from './state.js';
+import { LENGTHS, AREAS, plan, question, analyse, followUp, ack, command, review, deliveryOf, shown } from './live.js';
+import { canListen, speak, hush, prime, listen, glue, setMuted } from './voice.js';
+
+const HUSH = { ready: 'Getting ready…', speaking: 'Interviewer speaking', listening: 'Listening to you', typing: 'Type your answer', thinking: 'Thinking about your answer…' };
+const show = (id) => { for (const v of ['lSetup', 'lRun', 'lWait', 'lDone']) $('#' + v).hidden = v !== id; $('#prepTabs').hidden = id === 'lRun' || id === 'lWait'; };
+const phase = (p) => { $('#lStage').dataset.phase = p; $('#lState').textContent = HUSH[p]; };
+
+/** store: the page's saved data; keep(): save it; chips(): the shared chip picker. */
+export function initLive({ store, keep, chips }) {
+  const L = (store.live ||= { round: 'hr', len: 'quick', recent: [], scores: [], last: null });
+  let ai = false;         // is the AI coach switched on for the site
+  let run = 0;            // changes when an interview starts or stops, so old steps give up
+  let act = null;         // the open answer: { finish(cmd), mode() }
+  let typing = !canListen, clock = 0;
+  const myProject = () => { const S = loadResume(); return S.sample ? '' : (S.proj.find((x) => x.t)?.t || '').trim().slice(0, 80); };
+  const nameOf = (id) => ROUNDS.find((r) => r.id === id).name;
+
+  /* ---------- setup ---------- */
+  function drawSetup() {
+    chips($('#lRounds'), ROUNDS, L.round, (id) => { L.round = id; keep(); drawSetup(); });
+    chips($('#lLens'), LENGTHS, L.len, (id) => { L.len = id; keep(); drawSetup(); });
+    const p = myProject();
+    $('#lProjRow').hidden = !p || L.len !== 'full';
+    $('#lProjName').textContent = p;
+    $('#lAiRow').hidden = !ai;
+    $('#lNoMic').hidden = canListen;
+    $('#lPast').hidden = !L.scores.length;
+    $('#lPast').innerHTML = L.scores.length ? `Your last scores: ${L.scores.slice(-4).map((s) => `<b>${s.r}</b> ${esc(nameOf(s.id))}`).join(' · ')}. ` : '';
+    if (L.last) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn ghost'; b.textContent = 'Open last review'; b.onclick = () => drawReport(L.last);
+      $('#lPast').append(b);
+    }
+  }
+
+  async function micOk() {
+    if (!canListen) return false;
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+      s.getTracks().forEach((t) => t.stop());
+      return true;
+    } catch { return false; }
+  }
+
+  /* ---------- the interview ---------- */
+  const say = async (text) => { phase('speaking'); await speak(text); };
+  function setQ(q, i, n, text, follow) {
+    $('#lNum').textContent = n === 1 ? 'Practising one question' : `Question ${i + 1} of ${n}`;
+    $('#lKind').textContent = follow ? 'Follow-up' : q.stage;
+    $('#lBar').style.width = ((i + 1) / n) * 100 + '%';
+    const el = $('#lText');
+    el.textContent = text; el.classList.remove('rise'); void el.offsetWidth; el.classList.add('rise');
+    $('#lHeard').textContent = ''; $('#lAns').value = ''; $('#lMsg').textContent = '';
+    drawMode(false);
+  }
+  function drawMode(open) {
+    $('#lAns').hidden = !typing; $('#lHeard').hidden = typing;
+    $('#lMode').textContent = typing ? 'Speak instead' : 'Type instead';
+    $('#lMode').hidden = !canListen;
+    for (const b of ['#lNext', '#lMode', '#lRepeat', '#lSkip']) $(b).disabled = !open;
+    if (!open) $('#lAuto').hidden = true;
+  }
+
+  /** Collect one answer. Resolves { text, voice, cmd } on Done, a long pause, or a command. */
+  function hear() {
+    return new Promise((resolve) => {
+      let text = '', base = '', first = 0, last = 0, gap = 0, hold = false, typed = false, mic = null, timer = 0;
+      const heard = (t) => {
+        if (t === text) return;
+        const now = Date.now();
+        if (last) gap = Math.max(gap, now - last);
+        first ||= now; last = now; text = t;
+        $('#lHeard').textContent = t; $('#lHeard').scrollTop = 1e6;
+        $('#lStage').classList.toggle('beat');
+      };
+      const open = () => {
+        mic?.stop(); mic = null;
+        if (typing) { base = text; $('#lAns').value = text; phase('typing'); $('#lAns').focus({ preventScroll: true }); return; }
+        base = text; phase('listening'); $('#lHeard').textContent = text;
+        mic = listen({
+          onText: (t) => heard(glue(base, t)),
+          onError: (code) => {
+            typing = true; drawMode(true); open();
+            $('#lMsg').textContent = code === 'network' ? 'Your browser\'s speech service isn\'t responding, so type your answers for now.' : 'The microphone is blocked. Allow it in your browser\'s site settings to speak, or type your answers.';
+          },
+        });
+      };
+      const finish = (cmd = '') => {
+        clearInterval(timer); mic?.stop(); act = null; drawMode(false);
+        const t = text.trim();
+        resolve({ text: cmd ? '' : t, cmd: cmd || (typed ? '' : command(t)), voice: typed || !first ? null : { secs: (last - first) / 1000, pause: gap / 1000 } });
+      };
+      $('#lAns').oninput = () => { text = $('#lAns').value; typed = true; };
+      act = { finish, open, text: () => text.trim(), hold: () => { hold = true; $('#lAuto').hidden = true; } };
+      // A natural pause ends the answer. Short answers get longer, in case they are still thinking.
+      timer = setInterval(() => {
+        if (typing || hold || !last || document.hidden) { $('#lAuto').hidden = true; return; }
+        const quiet = Date.now() - last;
+        if (quiet > 900 && command(text)) { finish(); return; }
+        const wait = wc(text) < 12 ? 5000 : 2800, left = Math.ceil((wait + 3000 - quiet) / 1000);
+        $('#lAuto').hidden = quiet < wait;
+        if (quiet >= wait) $('#lCount').textContent = `Finished? Moving on in ${Math.max(left, 1)}`;
+        if (left <= 0) finish();
+      }, 200);
+      drawMode(true); open();
+    });
+  }
+
+  /** Ask, listen, and repeat the question if they ask for it. */
+  async function askAndHear(me, line, q) {
+    await say(line);
+    for (;;) {
+      if (me !== run) return null;
+      const r = await hear();
+      if (me !== run) return null;
+      if (r.cmd !== 'repeat') return r;
+      await say(q);
+    }
+  }
+
+  async function start(qs, { only = -1 } = {}) {
+    prime();
+    const me = ++run, id = L.round, useAi = ai && only < 0 && $('#lAi').checked;
+    const turns = [];
+    let nod = 0;            // so the interviewer's short replies don't repeat
+    let pending = () => {}; // where a half-given answer goes if they end the interview
+    clearInterval(clock);
+    const t0 = Date.now();
+    const tick = () => { const s = Math.floor((Date.now() - t0) / 1000); $('#lTime').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+    clock = setInterval(tick, 1000); tick();
+    show('lRun'); phase('ready'); $('#lMsg').textContent = '';
+    setQ(qs[0], 0, qs.length, qs[0].q);
+    $('#lEnd').onclick = () => { run++; hush(); const said = act?.text() || ''; if (said) pending(said); act?.finish('end'); clearInterval(clock); finishUp(turns.filter((t) => t.text), { id, only, sid: null, early: true }); };
+    $('#lText').focus({ preventScroll: true });
+    $('#paneLive').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    const [mic, sess] = await Promise.all([
+      typing ? true : micOk(),
+      useAi ? post('start', { role: nameOf(id), questions: qs.map((q) => ({ id: q.id, title: q.title })) }).catch((e) => ({ err: e.message })) : null,
+    ]);
+    if (me !== run) return;
+    let note = '';
+    if (!mic) { typing = true; note = 'The microphone is blocked. Allow it in your browser\'s site settings to speak, or type your answers.'; }
+    if (sess?.err) note = `${sess.err} You'll get the instant review instead.`;
+    const sid = sess?.sid || null;
+
+    let lead = only >= 0 ? 'Let\'s try this one again.' : `Hello, and welcome to your ${id === 'hr' ? 'HR' : nameOf(id)} interview. I'll ask ${qs.length} questions. Take your time, and just talk to me the way you would in the room. Let's begin.`;
+    for (let i = 0; i < qs.length; i++) {
+      const q = qs[i];
+      setQ(q, i, qs.length, q.q);
+      if (note) { $('#lMsg').textContent = note; }
+      const line = `${lead} ${i > 0 && i === qs.length - 1 ? 'Last question. ' : ''}${q.q}`;
+      pending = (text) => turns.push({ q, text, follow: null, voice: null });
+      const r = await askAndHear(me, line, q.q);
+      if (!r) return;
+      note = '';
+      const t = { q, text: r.text && !r.cmd ? r.text : '', follow: null, voice: r.voice };
+      turns.push(t);
+      pending = () => {};
+      const a = analyse(q, t.text, t.voice);
+      let reply = ack(t.text, a, nod++), more = followUp(q, a);
+      if (t.text && sid) {
+        phase('thinking');
+        const x = await post('turn', { sid, i, answer: t.text }, 8000).catch(() => null);
+        if (me !== run) return;
+        if (x?.reply) { reply = x.reply; more = x.follow_up; }
+      }
+      if (more) {
+        setQ(q, i, qs.length, more, true);
+        pending = (text) => { t.follow = { q: more, text }; t.voice = null; };
+        const f = await askAndHear(me, `${reply} ${more}`, more);
+        if (!f) return;
+        if (f.text && !f.cmd) {
+          t.follow = { q: more, text: f.text };
+          t.voice = t.voice && f.voice ? { secs: t.voice.secs + f.voice.secs, pause: Math.max(t.voice.pause, f.voice.pause) } : null;
+        }
+        reply = ack(f.text && !f.cmd ? f.text : '', analyse(q, f.cmd ? '' : f.text), nod++);
+      }
+      lead = reply;
+    }
+    run++; clearInterval(clock);
+    finishUp(turns, { id, only, sid });
+  }
+
+  async function finishUp(turns, { id, only, sid, early }) {
+    if (!turns.length) { if (only >= 0) drawReport(L.last, only); else { show('lSetup'); drawSetup(); } return; }
+    const R = review(turns, nameOf(id));
+    if (only >= 0 && L.last?.answers[only]) {
+      const old = L.last.answers[only];
+      L.last.answers[only] = { ...R.answers[0], before: L.last.ai || old.quick ? null : old.score, quick: L.last.ai || old.quick };
+      keep(); drawReport(L.last, only); return;
+    }
+    if (sid) {
+      show('lWait');
+      const g = await post('review', { sid, turns: turns.map((t) => ({ answer: t.text, follow_q: t.follow?.q, follow_a: t.follow?.text })) }, 100000).catch(() => null);
+      if (g) Object.assign(R, { ai: true, readiness: g.readiness, summary: g.summary, strengths: g.strengths, focus: g.focus, areas: { ...g.areas, delivery: R.areas.delivery }, answers: turns.map((t, i) => ({ ...shown(t), ...g.answers[i] })) });
+      else R.note = 'The AI coach didn\'t answer in time, so this is the instant review.';
+    }
+    const prev = L.scores.filter((s) => s.id === id && !!s.ai === R.ai).at(-1);
+    R.change = prev && !early ? R.readiness - prev.r : null;
+    R.id = id;
+    if (!early) L.scores = [...L.scores, { id, r: R.readiness, ai: R.ai }].slice(-20);
+    L.recent = [...L.recent, ...turns.map((t) => t.q.id)].slice(-18);
+    L.last = R; keep();
+    drawReport(R);
+    speak(`That's the end of the interview. Well done. You scored ${R.readiness} out of 100. ${R.summary}`);
+  }
+
+  /* ---------- the review ---------- */
+  function drawReport(R, openAt = 0) {
+    show('lDone');
+    const out = $('#lDone');
+    out.innerHTML = reportHtml(R, openAt);
+    out.querySelectorAll('[data-again]').forEach((b) => { b.onclick = () => { const n = +b.dataset.again, a = R.answers[n]; start([{ ...question(a.id, a.title), stage: a.stage }], { only: n }); }; });
+    $('#lNew').onclick = () => { hush(); show('lSetup'); drawSetup(); $('#lSetup').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+    $('#lHear').onclick = () => speak(`You scored ${R.readiness} out of 100. ${R.summary} ${R.focus.length ? `First thing to work on: ${R.focus[0].area}. ${R.focus[0].how}` : ''}`);
+    const at = openAt ? out.querySelectorAll('.arow')[openAt] : out;
+    at.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    out.querySelector('h3').focus({ preventScroll: true });
+  }
+
+  /* ---------- server ---------- */
+  async function post(path, body, ms = 10000) {
+    const r = await fetch(`/api/live/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'The AI coach is busy.');
+    return j;
+  }
+
+  /* ---------- events ---------- */
+  $('#lStart').onclick = () => {
+    const n = LENGTHS.find((x) => x.id === L.len).n, p = $('#lProj').checked ? myProject() : '';
+    start(plan(L.round, n, { project: p, recent: L.recent }));
+  };
+  $('#lNext').onclick = () => act?.finish();
+  $('#lRepeat').onclick = () => act?.finish('repeat');
+  $('#lSkip').onclick = () => act?.finish('skip');
+  $('#lKeep').onclick = () => act?.hold();
+  $('#lMode').onclick = () => { typing = !typing; $('#lMsg').textContent = ''; drawMode(true); act?.open(); };
+  $('#lMute').onclick = () => { const m = $('#lMute').getAttribute('aria-pressed') !== 'true'; $('#lMute').setAttribute('aria-pressed', String(m)); $('#lMute').textContent = m ? 'Voice is off' : 'Turn voice off'; setMuted(m); };
+  addEventListener('pagehide', hush);
+
+  drawKolam($('#lOrb'), { n: 5, gap: 40, off: 20 });
+  drawKolam($('#lWaitKolam'), { n: 5, gap: 40, off: 20 });
+  fetch('/api/live/status', { cache: 'no-store' }).then((r) => r.json()).then((s) => { ai = !!s.ai; drawSetup(); }).catch(() => { /* AI coach is off */ });
+  drawSetup();
+}
+
+const meter = (k, v) => `<li><span>${esc(AREAS[k])}</span><i aria-hidden="true"><b style="width:${v}%"></b></i><em>${v}</em></li>`;
+export function reportHtml(R, openAt = 0) {
+  const v = R.voice;
+  const facts = [v.spoken && v.wpm ? `${v.wpm} words a minute${v.wpm > 170 ? ' (fast)' : v.wpm < 105 ? ' (slow)' : ''}` : '', `${v.fillers} filler word${v.fillers === 1 ? '' : 's'}`, `${v.words} words in all`].filter(Boolean);
+  return `<div class="report"><div class="rhead"><div class="rring">${ring(R.readiness, 'ready')}</div>
+<div><p class="kwh">${esc(R.role)} · ${R.ai ? 'AI coach review' : 'Instant review'}</p><h3 class="rband" tabindex="-1">${esc(band(R.readiness))}<span> ${R.readiness} out of 100${R.change ? `, ${R.change > 0 ? 'up' : 'down'} ${Math.abs(R.change)} from last time` : ''}</span></h3><p class="rsum">${esc(R.summary)}</p></div></div>
+${R.note ? `<p class="note">${esc(R.note)}</p>` : ''}
+<div class="rgrid"><div class="rbox"><p class="kwh">Your ratings</p><ul class="lmeters">${Object.keys(AREAS).filter((k) => R.areas[k] != null).map((k) => meter(k, R.areas[k])).join('')}</ul></div>
+<div class="rbox"><p class="kwh">What you did well</p>${R.strengths.length ? `<ul class="rok">${R.strengths.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>` : '<p class="lfirst">You finished a full round out loud. Most people never practise that part.</p>'}<p class="kwh">How you sounded</p><p class="lfirst">${esc(facts.join(' · '))}</p></div></div>
+${R.focus.length ? `<p class="kwh">What to work on next</p><ol class="focus">${R.focus.map((f) => `<li><b>${esc(f.area)}</b><p>${esc(f.why)}</p><p class="how">${esc(f.how)}</p></li>`).join('')}</ol>` : ''}
+<p class="kwh">Answer by answer</p><div class="alist">${R.answers.map((a, i) => `<details class="arow"${i === openAt ? ' open' : ''}><summary><span class="aq"><small>${esc(a.stage)}</small>${esc(a.q)}</span><span class="as"><span class="sbar" aria-hidden="true"><i style="width:${a.score * 10}%"></i></span><b>${a.score}/10</b></span></summary>
+<div class="abody"><p class="mine"><b>What it checks:</b> ${esc(a.checks)}</p>${a.before != null ? `<p class="lbefore">Second try: ${a.before} before, ${a.score} now.</p>` : a.quick ? '<p class="lbefore">Second try, scored by the instant review.</p>' : ''}
+<p class="mine"><b>You said:</b> ${esc(a.answer) || 'nothing this time.'}</p>${a.follow ? `<p class="mine"><b>Follow-up:</b> ${esc(a.follow.q)}<br><b>You said:</b> ${esc(a.follow.text)}</p>` : ''}
+<p class="good">${esc(a.went_well)}</p><ul class="imp">${a.improve.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+<div class="better"><p class="kwh">A stronger answer to make your own</p><p>${esc(a.stronger_answer)}</p></div>
+<div class="row"><button class="btn line sm" type="button" data-again="${i}">Try this question again</button></div></div></details>`).join('')}</div>
+<div class="row"><button class="btn acc sm" type="button" id="lNew">New interview</button><button class="btn line sm" type="button" id="lHear">Hear my review</button></div>
+<p class="note">${R.ai ? 'Written by an AI coach, which can make mistakes. ' : 'The instant review listens for the points a strong answer makes and how you said it. It can\'t check every fact, so compare with the stronger answer too. '}The score shows how ready these answers are today. It isn't a prediction from any company.</p></div>`;
+}
