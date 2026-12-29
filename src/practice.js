@@ -3,7 +3,9 @@
 import './common.js';
 import { esc } from './utils.js';
 import { load as loadResume } from './state.js';
-import { skillList } from './resume.js';
+import { model, skillList } from './resume.js';
+import { postBox } from './postbox.js';
+import { analyseJob } from './jobcheck.js';
 import { $, ring } from './ui.js';
 import { unlocked, tokenFor, buy, restore } from './pay.js';
 import { SAMPLE_REPORT } from './practiceSample.js';
@@ -79,10 +81,18 @@ function drawGate() {
   if (status.perPass) $('#capN').textContent = String(status.perPass);
 }
 
+/** The skills we spotted, so people can see their file was understood. */
+function spotted(jd) {
+  if (!jd.trim()) return '';
+  const S = { ...loadResume(), jd }, f = analyseJob(S, model(S)).found || [];
+  return f.length ? `Spotted: ${f.slice(0, 5).map((x) => x.name).join(', ')}${f.length > 5 ? ` and ${f.length - 5} more` : ''}` : '';
+}
+const box = postBox($('#jd'), { found: spotted });
 function drawSetup() {
   $('#start').textContent = unlocked('pass') ? 'Write my questions' : 'Start my free preview';
   $('#freeSetup').hidden = unlocked('pass');
   $('#jd').value = P.jd ?? (loadResume().jd || '');
+  box.refresh();
   $('#useResume').checked = P.useResume !== false;
   $('#resumeHint').textContent = aboutMe() ? 'Shares your target role, skills and project titles, never your contact details.' : 'Build your resume first to tailor the questions to your projects.';
   $('#resumeRow').hidden = !aboutMe();

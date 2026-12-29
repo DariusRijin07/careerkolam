@@ -38,7 +38,7 @@
 
 /* start */
 .ways{display:flex;flex-wrap:wrap;gap:12px}
-.pastebox{margin:22px 0 0;display:grid;gap:12px;justify-items:start}.pastebox label{margin:0}
+.pastebox{margin:22px 0 0;display:grid;gap:12px;justify-items:stretch}.pastebox>.btn{justify-self:start}
 .wsmall{margin:14px 0 0;display:flex;gap:18px}
 
 /* parts that fold away */

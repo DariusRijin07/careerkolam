@@ -10,6 +10,7 @@ import { PRO_PRICE_INR, STORAGE_KEY } from './config.js';
 import { payStatus, buy, restore, unlocked } from './pay.js';
 import { $, dotLi, tipLi, msg as show, onOtherTabSave } from './ui.js';
 import { TEMPLATES, arrange, isPaid, showsPhoto, ON_LINE } from './templates.js';
+import { postBox } from './postbox.js';
 import { startWizard, go } from './wizard.js';
 import { suggest, addSkill } from './suggest.js';
 import { isPremium } from './premiumMeta.js';
@@ -241,12 +242,13 @@ function startNew() {
   go('basics');
   $('#f-p-name').focus({ preventScroll: true });
 }
+postBox($('#raw'), { kind: 'resume' });
 $('#wContinue').onclick = () => go('basics');
 $('#wPaste').onclick = () => {
   const open = $('#gPaste').hidden;
   $('#gPaste').hidden = !open;
   $('#wPaste').setAttribute('aria-expanded', String(open));
-  if (open) $('#raw').focus();
+  if (open) $('#gPaste').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 };
 $('#doParse').onclick = () => {
   const v = $('#raw').value.trim();
