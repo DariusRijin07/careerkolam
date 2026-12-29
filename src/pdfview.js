@@ -1,7 +1,7 @@
 // Shows a jsPDF document as page images with pdf.js, so the premium preview is the exact PDF.
 // pdf.js loads only when a premium template is on screen.
 let lib = null;
-async function pdfjs() {
+export async function pdfjs() {
   if (!lib) {
     const [P, w] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]);
     P.GlobalWorkerOptions.workerSrc = w.default;

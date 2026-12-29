@@ -40,7 +40,7 @@ export function readJob(jd) {
   const sells = /\b(sell(ing)?|cold call\w*|lead generation|sales (executive|associate|representative|officer|intern|trainee|consultant|manager|targets?|calls?|role|job))\b/.test(low);
   const skills = r.found.filter((f) => f.name !== 'Sales' || sells).map((f) => ({ name: f.name, rank: (SOFT.has(f.name) ? 2 : 0) + (f.nice ? 1 : 0), at: at(f.name) }))
     .sort((a, b) => a.rank - b.rank || a.at - b.at).map((f) => f.name);
-  return { title: r.title.slice(0, 60), skills, duties: duties(text) };
+  return { title: r.title.split(/(?<=\w{3})[.;|]\s/)[0].slice(0, 60), skills, duties: duties(text) };
 }
 
 /**

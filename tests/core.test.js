@@ -761,6 +761,10 @@ describe('live interview', () => {
     expect(fixed.answers[0].score).toBeGreaterThanOrEqual(8);
   });
 
+  it('keeps the job title short when the post is pasted as one line', () => {
+    expect(readJob('Java developer. Requirements: Java, SQL, Git').title).toBe('Java developer');
+  });
+
   it('cleans up speech results and prefers an Indian English voice', () => {
     expect(joinResults(['I', 'I am', 'I am a student', ' and I like SQL'])).toBe('I am a student and I like SQL');
     expect(joinResults(['hello there', ' my name is Priya'])).toBe('hello there my name is Priya');

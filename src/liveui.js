@@ -11,6 +11,7 @@ import { respond, react, bridge, newMemo } from './livetalk.js';
 import { readJob } from './livejob.js';
 import { payStatus, tokenFor } from './pay.js';
 import { PASS_PRICE_INR, PASS_INTERVIEWS } from './config.js';
+import { postBox } from './postbox.js';
 import { canListen, speak, hush, prime, listen, glue, setMuted } from './voice.js';
 
 const WAIT = 8000, COUNT = 5000; // hands-free: quiet time before the countdown, then the countdown
@@ -32,10 +33,13 @@ export function initLive({ store, keep, chips }) {
   const myProject = () => { const S = loadResume(); return S.sample ? '' : (S.proj.find((x) => x.t)?.t || '').trim().slice(0, 80); };
   const nameOf = (id) => (id === 'job' ? L.title || 'Your job' : ROUNDS.find((r) => r.id === id).name);
   const myJd = () => { if (L.jd != null) return L.jd; const S = loadResume(); return S.sample ? '' : S.jd || ''; };
+  const jobBox = postBox($('#lJd')); // takes a photo, PDF, Word file or pasted text, and fires 'input'
+  /** Fill the box from code. Left alone if nothing changed, so its message and Undo stay. */
+  const fillJd = (t) => { if ($('#lJd').value !== t) { $('#lJd').value = t; jobBox.refresh(); } };
   /** Say which skills we found, so they know the paste worked. */
   function drawJob() {
     const jd = $('#lJd').value.trim(), j = readJob(jd);
-    $('#lJobSees').textContent = !jd ? 'Paste the whole post. The more it says, the better the questions.' : j.skills.length ? `${j.title ? `${j.title}. ` : ''}We'll ask about: ${j.skills.slice(0, 6).join(', ')}.${j.duties.length ? ` And ${j.duties.length === 1 ? 'one task' : `${j.duties.length} tasks`} from the post, like "${j.duties[0]}".` : ''}` : 'We didn\'t spot any skills yet. Paste the requirements too, or start anyway for general questions.';
+    $('#lJobSees').textContent = !jd ? 'Add the whole post. The more it says, the better the questions.' : j.skills.length ? `${j.title ? `${j.title}. ` : ''}We'll ask about: ${j.skills.slice(0, 6).join(', ')}.${j.duties.length ? ` And ${j.duties.length === 1 ? 'one task' : `${j.duties.length} tasks`} from the post, like "${j.duties[0]}".` : ''}` : 'We didn\'t spot any skills yet. Add the requirements too, or start anyway for general questions.';
     return j;
   }
 
@@ -44,7 +48,7 @@ export function initLive({ store, keep, chips }) {
     chips($('#lRounds'), [...ROUNDS, JOB], L.round, (id) => { L.round = id; keep(); drawSetup(); });
     chips($('#lLens'), LENGTHS, L.len, (id) => { L.len = id; keep(); drawSetup(); });
     $('#lJob').hidden = L.round !== 'job';
-    if (L.round === 'job') { if (document.activeElement !== $('#lJd')) $('#lJd').value = myJd(); drawJob(); }
+    if (L.round === 'job') { if (document.activeElement !== $('#lJd')) fillJd(myJd()); drawJob(); }
     chips($('#lTalk'), TALK, L.talk || 'tap', (id) => { L.talk = id; keep(); drawSetup(); });
     $('#lTalkBox').hidden = !canListen;
     $('#lTalkNote').textContent = L.talk === 'free' ? 'The mic opens by itself, and a long pause of about 13 seconds sends your answer.' : 'Think as long as you like. Nothing is sent until you press Send.';
@@ -287,24 +291,17 @@ export function initLive({ store, keep, chips }) {
     let job = null;
     if (L.round === 'job') {
       const jd = $('#lJd').value.trim();
-      if (!jd) { $('#lJobSees').textContent = 'Paste a job description first, or pick one of the other interviews.'; $('#lJd').focus(); return; }
+      if (!jd) { $('#lJobSees').textContent = 'Add a job description first, or pick one of the other interviews.'; $('#lJd').focus(); return; }
       const j = drawJob();
       L.jd = jd; L.title = j.title; job = j; keep();
     }
     start(plan(L.round, n, { project: p, recent: L.recent, job }));
   };
   $('#lJd').oninput = () => { L.jd = $('#lJd').value; keep(); drawJob(); };
-  const setJd = (t) => { $('#lJd').value = t; $('#lJd').oninput(); };
-  $('#lPaste').hidden = !navigator.clipboard?.readText;
-  $('#lPaste').onclick = async () => {
-    let t = '';
-    try { t = (await navigator.clipboard.readText()).trim(); } catch { $('#lJobSees').textContent = 'Your browser blocked the paste button. Press and hold inside the box, then choose Paste.'; $('#lJd').focus(); return; }
-    if (t) setJd(t); else $('#lJobSees').textContent = 'There\'s nothing copied yet. Copy the job description first, then press this again.';
-  };
-  $('#lClear').onclick = () => { setJd(''); $('#lJd').focus(); };
+  $('#lClear').onclick = () => { fillJd(''); $('#lJd').oninput(); $('#lJd').focus(); };
   const openJob = () => { if (!$('#prepTabs').hidden) { L.round = 'job'; keep(); show('lSetup'); drawSetup(); $('#tabLive').click(); $('#lJob').scrollIntoView({ block: 'center' }); } };
   addEventListener('hashchange', () => { if (location.hash === '#job') openJob(); });
-  $('#lPromo').onclick = (e) => { e.preventDefault(); openJob(); $('#lJd').focus(); };
+  $('#lPromo').onclick = (e) => { e.preventDefault(); openJob(); $('#lJob [data-p=file]').focus({ preventScroll: true }); };
   $('#lNext').onclick = () => act?.finish();
   $('#lRepeat').onclick = () => act?.finish('repeat');
   $('#lSkip').onclick = () => act?.finish('skip');
