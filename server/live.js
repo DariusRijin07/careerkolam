@@ -26,7 +26,7 @@ async function session(env, body) {
 /** Start an AI interview: checks the daily limits and remembers which questions will be asked. */
 export async function startLive(env, body, request) {
   if (!liveReady(env)) return json({ error: 'The AI coach is not switched on.' }, 503);
-  const qs = (Array.isArray(body.questions) ? body.questions : []).slice(0, MAX_Q).map((q) => ({ id: text(q?.id, 20), title: text(q?.title, 80) }));
+  const qs = (Array.isArray(body.questions) ? body.questions : []).slice(0, MAX_Q).map((q) => ({ id: text(q?.id, 60), title: text(q?.title, 80) }));
   if (!qs.length || !qs.every((q) => question(q.id, q.title))) return json({ error: 'Those questions aren\'t from CareerKolam.' }, 400);
   await countVisit(env, request, 'liveai', Number(env.LIVE_PER_DAY ?? 1), Number(env.LIVE_DAILY_CAP || 30), 'You\'ve used today\'s AI review.', 'AI reviews are full for today.');
   const sid = id();

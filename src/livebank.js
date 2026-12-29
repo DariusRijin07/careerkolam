@@ -114,4 +114,14 @@ export const PROJECT = {
   tips: ['The problem it solved and who it was for', 'What you did yourself, step by step', 'The tools you used and why', 'The result, and what you learned'],
   sample: 'The problem was that ___ took too long to do by hand. I built ___ on my own over ___ weeks. First I collected and cleaned the data, then I built the main part in ___, because it was quick to test. The result was that a task that took 2 hours now takes 15 minutes. I learned to test with real users early, and next I\'d add ___.',
 };
+/** Asked about a skill from a pasted job description. */
+export const SKILL = {
+  q: (s) => `This job asks for ${s}. Tell me about something you did that used it.`,
+  tips: ['Where you used it: a project, internship or course', 'What you did yourself, step by step', 'The result, with a number if you can'],
+  sample: (s) => `I used ${s} in my ___ project at college. The goal was to ___. First I ___, then I ___, and I checked the work with ___. As a result, ___ went from ___ to ___. I'm still learning the more advanced side of ${s}, and I'd like to go deeper on ___ in this role.`,
+  kind: 'story', pts: [
+    [0, /\b(projects?|internships?|college|course|class|training|certif\w+|workshop|at work|my job|hackathon|club|event)\b/, 'Where did you use it? A project, an internship or a course is fine.'],
+    [1, /\b(first|then|next|i (built|made|created|wrote|used|cleaned|designed|tested|set up|planned|led|worked|spoke|presented|prepared|fixed|helped)|step by step)\b/, 'What exactly did you do yourself, step by step?'],
+    [2, /\b(result|finally|in the end|improved|reduced|increased|saved|finished|completed|accuracy|percent|learn(ed|t)|so that|went from|faster|won)\b|%/, 'What came out of it? Give me a number if you have one.']],
+};
 LIVE.project = { ...LIVE['analyst.2'], checks: 'Is the work on your resume really yours?' };

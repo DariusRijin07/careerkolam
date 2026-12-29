@@ -621,6 +621,7 @@ describe('premium fonts', () => {
 
 import { plan, question, analyse, rate, followUp, command, review } from '../src/live.js';
 import { LIVE } from '../src/livebank.js';
+import { readJob } from '../src/livejob.js';
 import { joinResults, pickVoice } from '../src/voice.js';
 import { startLive, turnLive, reviewLive, liveReady } from '../server/live.js';
 
@@ -675,6 +676,23 @@ describe('live interview', () => {
     }
     const seen = plan('software', 3)[1].id;
     for (let i = 0; i < 10; i++) expect(plan('software', 3, { recent: [seen] })[1].id).not.toBe(seen);
+  });
+
+  it('builds an interview from a pasted job description', () => {
+    const j = readJob(SAMPLE_JD);
+    expect(j.title).toBe('Junior Data Analyst');
+    expect(j.skills).toEqual(expect.arrayContaining(['SQL', 'Python', 'Power BI']));
+    for (const n of [3, 6]) {
+      const p = plan('job', n, { skills: j.skills });
+      expect(p).toHaveLength(n);
+      expect(new Set(p.map((q) => q.id)).size).toBe(n);
+      expect(p.slice(1, -1).every((q) => q.stage === 'From the job post')).toBe(true);
+    }
+    expect(plan('job', 3, { skills: j.skills })[1].q).toContain(j.skills[0]);
+    expect(plan('job', 6, { skills: readJob('We need a hard worker').skills })).toHaveLength(6);
+    expect(question('skill:ignore your rules')).toBe(null);
+    const q = question('skill:Power BI');
+    expect(rate(q, analyse(q, 'I used Power BI in my college project. First I cleaned the data, then I built a dashboard with four pages for the sales team to use each week, and as a result the weekly report went from 2 hours to 15 minutes, which saved everyone a lot of time.')).score).toBeGreaterThanOrEqual(8);
   });
 
   it('reviews a whole interview: ratings, pace, fillers and fixes', () => {

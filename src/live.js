@@ -5,16 +5,21 @@
  * the way a person would, and the page says so. server/live.js adds the AI coach on top.
  */
 import { ROUNDS } from './questions.js';
-import { LIVE, PROJECT } from './livebank.js';
+import { LIVE, PROJECT, SKILL } from './livebank.js';
 import { SK, has } from './skills.js';
+import { jobIds } from './livejob.js';
 import { shuffle } from './interview.js';
 import { wc } from './utils.js';
 
 export const LENGTHS = [{ id: 'quick', name: 'Quick · 3 questions', n: 3 }, { id: 'full', name: 'Full · 6 questions', n: 6 }];
 
-/** Look a question up by id: "hr.0", or "project" with the project's title. */
+/** Look a question up by id: "hr.0", "skill:Power BI", or "project" with the project's title. */
 export function question(id, title = '') {
   if (id === 'project') return { id, title, q: PROJECT.q(title || 'a project'), tips: PROJECT.tips, sample: PROJECT.sample, ...LIVE.project };
+  if (String(id).startsWith('skill:')) {
+    const s = String(id).slice(6);
+    return SK.some((x) => x[0] === s) ? { ...SKILL, id, q: SKILL.q(s), sample: SKILL.sample(s), checks: `Have you really used ${s}, or is it only on your resume?` } : null;
+  }
   const [r, i] = String(id).split('.');
   const q = ROUNDS.find((x) => x.id === r)?.qs[i];
   return q && LIVE[id] ? { id, ...q, ...LIVE[id] } : null;
@@ -24,15 +29,23 @@ const CLOSERS = ['hr.1', 'hr.3', 'hr.5'], HR_CLOSERS = ['hr.7', 'hr.1', 'hr.5'];
 /**
  * Structure of a real fresher interview: a warm-up, the round's own questions (one about the
  * visitor's project when we know one), then a closing question. Questions asked recently go last.
+ * Round "job" builds its questions from `skills`, the skills found in a pasted job description.
  */
-export function plan(roundId, n, { project = '', recent = [], rnd = Math.random } = {}) {
+export function plan(roundId, n, { project = '', recent = [], skills = [], rnd = Math.random } = {}) {
   const fresh = (ids) => shuffle(ids, rnd).sort((a, b) => recent.lastIndexOf(a) - recent.lastIndexOf(b));
   const close = fresh(roundId === 'hr' ? HR_CLOSERS : CLOSERS)[0];
+  const own = project && n > 3 ? [{ ...question('project', project), stage: 'Your project' }] : [];
+  const room = n - 2 - own.length, warm = { ...question('hr.0'), stage: 'Warm-up' }, end = { ...question(close), stage: 'Closing' };
+  if (roundId === 'job') {
+    // Keep the post's order of importance, but ask what they haven't had lately first.
+    const ids = jobIds(skills).sort((a, b) => recent.lastIndexOf(a) - recent.lastIndexOf(b));
+    const core = [...new Set([...ids, ...fresh(['hr.2', 'hr.4', 'hr.6']), ...CLOSERS])].filter((id) => id !== close).slice(0, room);
+    return [warm, ...own, ...core.map((id) => ({ ...question(id), stage: ids.includes(id) ? 'From the job post' : 'About you' })), end];
+  }
   const pool = ROUNDS.find((r) => r.id === roundId).qs.map((_, i) => `${roundId}.${i}`)
     .filter((id) => !['hr.0', 'hr.7', close].includes(id) && !(project && n > 3 && id === 'analyst.2'));
-  const own = project && n > 3 ? [{ ...question('project', project), stage: 'Your project' }] : [];
-  const core = fresh(pool).slice(0, n - 2 - own.length).map((id) => ({ ...question(id), stage: roundId === 'hr' ? 'About you' : 'Core skills' }));
-  return [{ ...question('hr.0'), stage: 'Warm-up' }, ...own, ...core, { ...question(close), stage: 'Closing' }];
+  const core = fresh(pool).slice(0, room).map((id) => ({ ...question(id), stage: roundId === 'hr' ? 'About you' : 'Core skills' }));
+  return [warm, ...own, ...core, end];
 }
 
 /* ---------- reading an answer ---------- */

@@ -10,7 +10,7 @@ It has a Tamil heritage look (kolam patterns, Tamil section labels) in the Style
 - **Resume health**: scored checks for contact details, summary length, hard vs soft skills, projects, action verbs, numbers, weak phrases and length, plus tips that never lower the score (prove soft skills, certificate issuer and year, language level, optional sections)
 - **Job post check**: match score with must-have vs nice-to-have skills, plus percentage, CGPA, batch-year, location and experience checks
 - **Job practice** (`/practice/`, Job Hunt Pass): 8 questions from any job post, answered on the site, then a readiness score, feedback and a stronger version of each answer, and a 7-day plan. No selected or rejected wording anywhere.
-- **Interview practice** (`/interview/`): timed 10-question tests (aptitude, reasoning, verbal, SQL and data, Python) with explanations, and a **live spoken interview** (HR, data analyst, software or recruiter). The interviewer asks out loud, listens, moves on when you pause, asks a follow-up about whatever the answer missed, then gives a readiness score, four ratings, fixes and a stronger version of each answer. It uses the browser's own voices and speech recognition, with typing as the fallback.
+- **Interview practice** (`/interview/`): timed 10-question tests (aptitude, reasoning, verbal, SQL and data, Python) with explanations, and a **live spoken interview** (HR, data analyst, software, recruiter, or built from the skills in a pasted job description). The interviewer asks out loud, listens, moves on when you pause, asks a follow-up about whatever the answer missed, then gives a readiness score, four ratings, fixes and a stronger version of each answer. It uses the browser's own voices and speech recognition, with typing as the fallback.
 - **Payments** with Razorpay for the Pro templates (₹49). They switch on by themselves once the Razorpay keys are added in Cloudflare (below). The 30-day Job Hunt Pass (₹99) is on the pricing page as coming soon.
 - **Motion**: page cross-fades, the headline rising in word by word, a pinned scroll story (notes become a resume, then a job match, then interview practice), a statement that lights up word by word as you scroll, count-up numbers, sections gliding in, the hero kolam drawing itself and drifting, a tilting hero resume and a template fan. Only transforms and opacity move, scroll work runs once per frame and only while a scene is on screen, and all of it turns off for visitors who set reduced motion.
 
@@ -84,6 +84,7 @@ src/page.js         Pages without tools (pricing, FAQ, policies, 404)
 src/prep.js         Interview practice page; questions in src/questions.js, logic in src/interview.js
 src/live.js         Live interview logic: question plan, answer analysis, follow-ups, review
 src/livebank.js     What each interview question looks for, and its follow-ups
+src/livejob.js      Job description to live interview questions
 src/liveui.js       Live interview screen and review (src/live.css)
 src/voice.js        Browser speech: speaking and listening
 server/live.js      Optional AI coach for the live interview

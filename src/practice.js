@@ -69,7 +69,8 @@ export function previewHtml(r) {
 }
 
 function drawGate() {
-  $('#tryFree').hidden = !status.free;
+  $('#tryFree').hidden = !status.free; $('#freeInfo').hidden = !status.free;
+  $('#liveInstead').hidden = status.free || status.passOnSale;
   $('#sampleRep').innerHTML = reportHtml(SAMPLE_REPORT, { sample: true });
   const b = $('#buyPass');
   b.disabled = !status.passOnSale;

@@ -7,6 +7,7 @@ import { $, ring, band } from './ui.js';
 import { drawKolam } from './kolam.js';
 import { load as loadResume } from './state.js';
 import { LENGTHS, AREAS, plan, question, analyse, followUp, ack, command, review, deliveryOf, shown } from './live.js';
+import { readJob } from './livejob.js';
 import { canListen, speak, hush, prime, listen, glue, setMuted } from './voice.js';
 
 const HUSH = { ready: 'Getting ready…', speaking: 'Interviewer speaking', listening: 'Listening to you', typing: 'Type your answer', thinking: 'Thinking about your answer…' };
@@ -14,6 +15,7 @@ const show = (id) => { for (const v of ['lSetup', 'lRun', 'lWait', 'lDone']) $('
 const phase = (p) => { $('#lStage').dataset.phase = p; $('#lState').textContent = HUSH[p]; };
 
 /** store: the page's saved data; keep(): save it; chips(): the shared chip picker. */
+const JOB = { id: 'job', name: 'My job description' };
 export function initLive({ store, keep, chips }) {
   const L = (store.live ||= { round: 'hr', len: 'quick', recent: [], scores: [], last: null });
   let ai = false;         // is the AI coach switched on for the site
@@ -21,19 +23,28 @@ export function initLive({ store, keep, chips }) {
   let act = null;         // the open answer: { finish(cmd), mode() }
   let typing = !canListen, clock = 0;
   const myProject = () => { const S = loadResume(); return S.sample ? '' : (S.proj.find((x) => x.t)?.t || '').trim().slice(0, 80); };
-  const nameOf = (id) => ROUNDS.find((r) => r.id === id).name;
+  const nameOf = (id) => (id === 'job' ? L.title || 'Your job' : ROUNDS.find((r) => r.id === id).name);
+  const myJd = () => { if (L.jd != null) return L.jd; const S = loadResume(); return S.sample ? '' : S.jd || ''; };
+  /** Say which skills we found, so they know the paste worked. */
+  function drawJob() {
+    const jd = $('#lJd').value.trim(), j = readJob(jd);
+    $('#lJobSees').textContent = !jd ? 'Paste the whole post. The more it says, the better the questions.' : j.skills.length ? `${j.title ? `${j.title}. ` : ''}We'll ask about: ${j.skills.slice(0, 6).join(', ')}.` : 'We didn\'t spot any skills yet. Paste the requirements too, or start anyway for general questions.';
+    return j;
+  }
 
   /* ---------- setup ---------- */
   function drawSetup() {
-    chips($('#lRounds'), ROUNDS, L.round, (id) => { L.round = id; keep(); drawSetup(); });
+    chips($('#lRounds'), [...ROUNDS, JOB], L.round, (id) => { L.round = id; keep(); drawSetup(); });
     chips($('#lLens'), LENGTHS, L.len, (id) => { L.len = id; keep(); drawSetup(); });
+    $('#lJob').hidden = L.round !== 'job';
+    if (L.round === 'job') { if (document.activeElement !== $('#lJd')) $('#lJd').value = myJd(); drawJob(); }
     const p = myProject();
     $('#lProjRow').hidden = !p || L.len !== 'full';
     $('#lProjName').textContent = p;
     $('#lAiRow').hidden = !ai;
     $('#lNoMic').hidden = canListen;
     $('#lPast').hidden = !L.scores.length;
-    $('#lPast').innerHTML = L.scores.length ? `Your last scores: ${L.scores.slice(-4).map((s) => `<b>${s.r}</b> ${esc(nameOf(s.id))}`).join(' · ')}. ` : '';
+    $('#lPast').innerHTML = L.scores.length ? `Your last scores: ${L.scores.slice(-4).map((s) => `<b>${s.r}</b> ${esc(s.name || nameOf(s.id))}`).join(' · ')}. ` : '';
     if (L.last) {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'btn ghost'; b.textContent = 'Open last review'; b.onclick = () => drawReport(L.last);
@@ -152,7 +163,7 @@ export function initLive({ store, keep, chips }) {
     if (sess?.err) note = `${sess.err} You'll get the instant review instead.`;
     const sid = sess?.sid || null;
 
-    let lead = only >= 0 ? 'Let\'s try this one again.' : `Hello, and welcome to your ${id === 'hr' ? 'HR' : nameOf(id)} interview. I'll ask ${qs.length} questions. Take your time, and just talk to me the way you would in the room. Let's begin.`;
+    let lead = only >= 0 ? 'Let\'s try this one again.' : `Hello, and welcome to your ${id === 'hr' ? 'HR' : nameOf(id).replace(/^Your job$/, 'job')} interview. I'll ask ${qs.length} questions. Take your time, and just talk to me the way you would in the room. Let's begin.`;
     for (let i = 0; i < qs.length; i++) {
       const q = qs[i];
       setQ(q, i, qs.length, q.q);
@@ -204,10 +215,10 @@ export function initLive({ store, keep, chips }) {
       if (g) Object.assign(R, { ai: true, readiness: g.readiness, summary: g.summary, strengths: g.strengths, focus: g.focus, areas: { ...g.areas, delivery: R.areas.delivery }, answers: turns.map((t, i) => ({ ...shown(t), ...g.answers[i] })) });
       else R.note = 'The AI coach didn\'t answer in time, so this is the instant review.';
     }
-    const prev = L.scores.filter((s) => s.id === id && !!s.ai === R.ai).at(-1);
+    const prev = L.scores.filter((s) => s.id === id && (s.name || nameOf(id)) === nameOf(id) && !!s.ai === R.ai).at(-1);
     R.change = prev && !early ? R.readiness - prev.r : null;
     R.id = id;
-    if (!early) L.scores = [...L.scores, { id, r: R.readiness, ai: R.ai }].slice(-20);
+    if (!early) L.scores = [...L.scores, { id, name: nameOf(id), r: R.readiness, ai: R.ai }].slice(-20);
     L.recent = [...L.recent, ...turns.map((t) => t.q.id)].slice(-18);
     L.last = R; keep();
     drawReport(R);
@@ -238,8 +249,27 @@ export function initLive({ store, keep, chips }) {
   /* ---------- events ---------- */
   $('#lStart').onclick = () => {
     const n = LENGTHS.find((x) => x.id === L.len).n, p = $('#lProj').checked ? myProject() : '';
-    start(plan(L.round, n, { project: p, recent: L.recent }));
+    let skills = [];
+    if (L.round === 'job') {
+      const jd = $('#lJd').value.trim();
+      if (!jd) { $('#lJobSees').textContent = 'Paste a job description first, or pick one of the other interviews.'; $('#lJd').focus(); return; }
+      const j = drawJob();
+      L.jd = jd; L.title = j.title; skills = j.skills; keep();
+    }
+    start(plan(L.round, n, { project: p, recent: L.recent, skills }));
   };
+  $('#lJd').oninput = () => { L.jd = $('#lJd').value; keep(); drawJob(); };
+  const setJd = (t) => { $('#lJd').value = t; $('#lJd').oninput(); };
+  $('#lPaste').hidden = !navigator.clipboard?.readText;
+  $('#lPaste').onclick = async () => {
+    let t = '';
+    try { t = (await navigator.clipboard.readText()).trim(); } catch { $('#lJobSees').textContent = 'Your browser blocked the paste button. Press and hold inside the box, then choose Paste.'; $('#lJd').focus(); return; }
+    if (t) setJd(t); else $('#lJobSees').textContent = 'There\'s nothing copied yet. Copy the job description first, then press this again.';
+  };
+  $('#lClear').onclick = () => { setJd(''); $('#lJd').focus(); };
+  const openJob = () => { if (!$('#prepTabs').hidden) { L.round = 'job'; keep(); show('lSetup'); drawSetup(); $('#tabLive').click(); $('#lJob').scrollIntoView({ block: 'center' }); } };
+  addEventListener('hashchange', () => { if (location.hash === '#job') openJob(); });
+  $('#lPromo').onclick = (e) => { e.preventDefault(); openJob(); $('#lJd').focus(); };
   $('#lNext').onclick = () => act?.finish();
   $('#lRepeat').onclick = () => act?.finish('repeat');
   $('#lSkip').onclick = () => act?.finish('skip');
@@ -252,6 +282,7 @@ export function initLive({ store, keep, chips }) {
   drawKolam($('#lWaitKolam'), { n: 5, gap: 40, off: 20 });
   fetch('/api/live/status', { cache: 'no-store' }).then((r) => r.json()).then((s) => { ai = !!s.ai; drawSetup(); }).catch(() => { /* AI coach is off */ });
   drawSetup();
+  if (location.hash === '#job') openJob();
 }
 
 const meter = (k, v) => `<li><span>${esc(AREAS[k])}</span><i aria-hidden="true"><b style="width:${v}%"></b></i><em>${v}</em></li>`;

@@ -33,12 +33,13 @@
 <section class="band alt" id="prep"><div class="wrap">
 <span class="ta" lang="ta">நேர்காணல்</span><h2>Practice for your interview.</h2>
 <p class="sub">Sit a live interview: the interviewer asks out loud, listens to your answer, asks a follow-up, then rates you and shows what to fix. Or warm up with timed tests that explain every answer.</p>
-<a class="promo" href="/practice/"><span><b>New: practise for one exact job.</b> Paste a job post, answer 8 questions written for it, and get a readiness score with a 7-day plan.</span><span class="go">Try job practice &rarr;</span></a>
+<a class="promo" href="#job" id="lPromo"><span><b>Have a job in mind?</b> Paste its job description and the interviewer asks about the skills that job wants.</span><span class="go">Paste a job description &rarr;</span></a>
 <div class="seg" role="tablist" aria-label="Practice type" id="prepTabs"><button type="button" role="tab" id="tabLive" aria-selected="true" aria-controls="paneLive">Live interview</button><button type="button" role="tab" id="tabTest" aria-selected="false" aria-controls="paneTest" tabindex="-1">Practice test</button></div>
 
 <div class="card prep" id="paneLive" role="tabpanel" aria-labelledby="tabLive">
 <div id="lSetup">
 <p class="kwh">Choose your interview</p><div class="chips" id="lRounds" role="radiogroup" aria-label="Interview"></div>
+<div id="lJob" hidden><label for="lJd">Job description</label><textarea id="lJd" rows="7" placeholder="Paste the job title, responsibilities and requirements"></textarea><div class="row"><button class="btn line sm" type="button" id="lPaste">Paste from clipboard</button><button class="btn ghost" type="button" id="lClear">Clear</button></div><p class="note" id="lJobSees" role="status" style="margin-top:8px"></p></div>
 <p class="kwh">Length</p><div class="chips" id="lLens" role="radiogroup" aria-label="Length"></div>
 <label class="check lcheck" id="lProjRow" hidden><input type="checkbox" id="lProj" checked> <span>Ask about my resume project: <b id="lProjName"></b></span></label>
 <label class="check lcheck" id="lAiRow" hidden><input type="checkbox" id="lAi" checked> <span>Use the AI coach <small>Sends your answers as text to Anthropic to write follow-ups and your review. Untick to keep the review on this device.</small></span></label>
@@ -79,7 +80,7 @@
 <div id="testDone" hidden aria-live="polite"></div>
 </div>
 
-<p class="note">Every question here was written for CareerKolam. For questions written from one job post, with feedback on each answer, try <a href="/practice/">job practice</a>.</p>
+<p class="note">Every question here was written for CareerKolam. </p>
 </div></section>
 
 </main>
