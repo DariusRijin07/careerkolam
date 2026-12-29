@@ -135,6 +135,9 @@ async function clear(pic) {
 /** Bullets are often misread as a stray letter or sign. */
 export const fixBullets = (t) => t.replace(/^[ \t]*(?:[•●▪«»¢©®°*·~]|[eo](?= +[A-Z]))+[ \t]+/gm, '- ').replace(/\n\s*\n(?=- )/g, '\n');
 
+/** Skill names where the photo reader mixes up I, l, 1 and |. */
+export const fixSkills = (t) => t.replace(/\b(Power ?B)[l1|](?!\w)/gi, '$1I').replace(/\b(MySQ|SQ)[l1I|](?!\w)/g, '$1L').replace(/\b([AU])[l1|](?=\/(?:ML|UX))/g, '$1I');
+
 async function readPhotos(pics, onStep, signal) {
   onStep('Getting the photo reader ready', 0.05);
   const { createWorker } = (await import('tesseract.js')).default;
@@ -148,7 +151,7 @@ async function readPhotos(pics, onStep, signal) {
     let text = '';
     for (const pic of pics) {
       signal?.throwIfAborted();
-      text += fixBullets((await w.recognize(await clear(pic))).data.text) + '\n';
+      text += fixSkills(fixBullets((await w.recognize(await clear(pic))).data.text)) + '\n';
       page++;
     }
     return text;
