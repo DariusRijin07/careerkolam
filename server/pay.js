@@ -4,16 +4,19 @@
  * Keys come from Cloudflare environment variables, set by the site owner in the dashboard:
  *   RAZORPAY_KEY_ID      the Key ID from Razorpay (rzp_test_... or rzp_live_...)
  *   RAZORPAY_KEY_SECRET  the Key Secret from Razorpay, saved as an encrypted secret
- *   PAID_PLANS           optional, comma separated plans on sale, default "pro"
+ *   PAID_PLANS           optional, comma separated plans on sale, default "pro". The pass also needs everything
+ *                        it includes to be switched on: ANTHROPIC_API_KEY, PRACTICE_KV and LIVE_AI=on
  */
 export const PLANS = {
   pro: { amount: 4900, days: 0, label: 'CareerKolam Pro templates' },
-  pass: { amount: 9900, days: 30, label: 'CareerKolam Job Hunt Pass, 30 days' },
+  pass: { amount: 14900, days: 30, label: 'CareerKolam Job Hunt Pass, 30 days' },
 };
 const API = 'https://api.razorpay.com/v1';
 
 export const enabled = (env) => !!(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
-export const onSale = (env) => String(env.PAID_PLANS || 'pro').split(',').map((s) => s.trim()).filter((p) => PLANS[p]);
+/** Never sell the pass while something it promises (job practice, AI-coached interviews) is switched off. */
+const passWorks = (env) => env.LIVE_AI === 'on' && !!(env.ANTHROPIC_API_KEY && env.PRACTICE_KV);
+export const onSale = (env) => String(env.PAID_PLANS || 'pro').split(',').map((s) => s.trim()).filter((p) => PLANS[p] && (p !== 'pass' || passWorks(env)));
 
 const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');

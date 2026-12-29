@@ -11,8 +11,11 @@ const TIP = '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>';
 /** A suggestion that doesn't count against the score. */
 export const tipLi = (text) => `<li><span class="dot t">${TIP}</span><span>${esc(text)}</span></li>`;
 
-/** Match score ring. */
-export const ring = (v) => `<svg class="ring" viewBox="0 0 100 100" role="img" aria-label="${v} percent match"><circle class="t" cx="50" cy="50" r="40"/><circle class="v" cx="50" cy="50" r="40" pathLength="100" stroke-dasharray="${Math.max(v, 0.5)} 100"/><text x="50" y="58" text-anchor="middle">${v}</text></svg>`;
+/** What a readiness score means, in words. */
+export const band = (n) => (n >= 80 ? 'Interview ready' : n >= 60 ? 'Nearly there' : n >= 40 ? 'Building up' : 'Getting started');
+
+/** Score ring. */
+export const ring = (v, what = 'match') => `<svg class="ring" viewBox="0 0 100 100" role="img" aria-label="${v} percent ${what}"><circle class="t" cx="50" cy="50" r="40"/><circle class="v" cx="50" cy="50" r="40" pathLength="100" stroke-dasharray="${Math.max(v, 0.5)} 100"/><text x="50" y="58" text-anchor="middle">${v}</text></svg>`;
 
 /** Show a status message, with an optional Undo button. */
 export function msg(id, text, onUndo) {

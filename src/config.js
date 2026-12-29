@@ -5,6 +5,8 @@
  */
 export const PRO_PRICE_INR = 49;
 /** Job Hunt Pass: 30 days, no auto-renewal. Preview only while payments are off. */
-export const PASS_PRICE_INR = 99;
+export const PASS_PRICE_INR = 149;
+/** AI-coached live interviews on each pass; the server's limit is LIVE_PER_PASS. */
+export const PASS_INTERVIEWS = 5;
 export const PASS_DAYS = 30;
 export const STORAGE_KEY = 'careerkolam.v1';
