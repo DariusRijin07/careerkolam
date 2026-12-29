@@ -9,6 +9,7 @@ It has a Tamil heritage look (kolam patterns, Tamil section labels) in the Style
 - **ATS-friendly PDF**: real selectable text, A4, made in the browser with jsPDF. Every template writes the text in reading order. The sidebar template only *looks* like two columns: its PDF has the main column first, then the side column.
 - **Resume health**: scored checks for contact details, summary length, hard vs soft skills, projects, action verbs, numbers, weak phrases and length, plus tips that never lower the score (prove soft skills, certificate issuer and year, language level, optional sections)
 - **Job post check**: match score with must-have vs nice-to-have skills, plus percentage, CGPA, batch-year, location and experience checks
+- **Job posts from files**: a photo or screenshot, PDF (scans too), Word file or pasted text, on job match and job practice. The builder takes an old resume the same way. `src/postbox.js` is the box, `src/readfile.js` reads the file in the browser with nothing uploaded. The photo reader (Tesseract, English) is about 7 MB, loads only for photos and scans, and is copied to `/ocr/` by `vite.config.js`.
 - **Job practice** (`/practice/`, Job Hunt Pass): 8 questions from any job post, answered on the site, then a readiness score, feedback and a stronger version of each answer, and a 7-day plan. No selected or rejected wording anywhere.
 - **Interview practice** (`/interview/`): timed 10-question tests (aptitude, reasoning, verbal, SQL and data, Python) with explanations, and a **live spoken interview** (HR, data analyst, software, recruiter, or built from the skills in a pasted job description). The interviewer asks out loud, listens, waits until you press Send (or a long pause in hands-free), reacts to what you said, asks a follow-up, then gives a readiness score, four ratings, fixes and a stronger version of each answer. It uses the browser's own voices and speech recognition, with typing as the fallback.
 - **Payments** with Razorpay for the Pro templates (₹49). They switch on by themselves once the Razorpay keys are added in Cloudflare (below). The 30-day Job Hunt Pass (₹149) is on the pricing page as coming soon.
@@ -62,7 +63,7 @@ Then open http://localhost:5173.
 | Address | File | What it is |
 | --- | --- | --- |
 | `/` | `index.html` | Home: what CareerKolam does, how to pass ATS |
-| `/build/` | `build/index.html` | Resume builder as a step-by-step wizard (`src/wizard.js`, `src/wizard.css`): left side menu that opens and closes, three ways in (step by step, quick build from pasted text, just download), a separate Download step for the PDF, live preview, resume health, and a "show everything on one page" switch |
+| `/build/` | `build/index.html` | Resume builder, one short step at a time (`src/wizard.js`, `src/wizard.css`): You, Education, Skills, Projects, Extras, Download. A kolam thread shows progress and jumps to any step. New visitors start with an empty form, or paste an old resume. Live preview beside the form, or behind a Preview button on phones |
 | `/job-match/` | `job-match/index.html` | Check the saved resume against a job post |
 | `/interview/` | `interview/index.html` | Live interview and practice tests |
 | `/pricing/` | `pricing/index.html` | Free plan, Pro templates, Job Hunt Pass |

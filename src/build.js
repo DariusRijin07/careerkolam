@@ -10,7 +10,9 @@ import { PRO_PRICE_INR, STORAGE_KEY } from './config.js';
 import { payStatus, buy, restore, unlocked } from './pay.js';
 import { $, dotLi, tipLi, msg as show, onOtherTabSave } from './ui.js';
 import { TEMPLATES, arrange, isPaid, showsPhoto, ON_LINE } from './templates.js';
-import { startWizard } from './wizard.js';
+import { postBox } from './postbox.js';
+import { startWizard, go } from './wizard.js';
+import { suggest, addSkill } from './suggest.js';
 import { isPremium } from './premiumMeta.js';
 import { showPdf } from './pdfview.js';
 // jsPDF and the premium fonts load only when needed
@@ -33,23 +35,50 @@ function set(k, v) {
   o[ps.at(-1)] = v;
 }
 const fid = (k) => 'f-' + k.replace(/\./g, '-');
-const fld = (k, l, t = 'text', ph = '', cls = '') =>
-  `<div class="${cls}"><label for="${fid(k)}">${l}</label><input id="${fid(k)}" data-k="${k}" type="${t}" value="${esc(get(k))}" placeholder="${esc(ph)}"></div>`;
+const fld = (k, l, t = 'text', ph = '', cls = '', auto = 'off') =>
+  `<div class="${cls}"><label for="${fid(k)}">${l}</label><input id="${fid(k)}" data-k="${k}" type="${t}" autocomplete="${auto}" value="${esc(get(k))}" placeholder="${esc(ph)}"></div>`;
 const ta = (k, l, ph = '', r = 3) =>
   `<div class="full"><label for="${fid(k)}">${l}</label><textarea id="${fid(k)}" data-k="${k}" rows="${r}" placeholder="${esc(ph)}">${esc(get(k))}</textarea></div>`;
 const rmB = (k) => `<button class="btn ghost rm" type="button" data-rm="${k}">Remove</button>`;
 
-function groups() {
+/* Education, project and internship entries fold to one line, so only the one being edited is open. */
+const blank = (e) => !Object.values(e).some((v) => String(v || '').trim());
+const TITLES = {
+  edu: (e) => [e.deg || e.col || 'Your degree', e.score],
+  proj: (e) => [e.t || 'Your project', e.tech],
+  exp: (e) => [e.t || e.org || 'Your internship', e.t ? e.org : ''],
+};
+const titleHtml = (k, e) => { const [t, more] = TITLES[k](e); return `<b>${esc(t)}</b>${more ? `<small>${esc(more)}</small>` : ''}`; };
+function entries(k, body, open) {
+  if (open == null) open = S[k].length === 1 ? 0 : S[k].findIndex(blank);
+  return S[k].map((e, i) => `<details class="fold ent" name="${k}" data-ent="${k}.${i}"${i === open ? ' open' : ''}><summary><span class="et">${titleHtml(k, e)}</span></summary><div class="fin"><div class="g2">${body(i)}</div>${k === 'exp' || S[k].length > 1 || !blank(e) ? rmB(`${k}.${i}`) : ''}</div></details>`).join('');
+}
+
+/** Draw the form. `open` = { edu: 1 } opens that entry; the rest stay folded. */
+function groups(open = {}) {
   $('#fBasic').innerHTML = [
-    ['name', 'Full name', 'text', '', ''], ['role', 'Role you want', 'text', 'Data Analyst', ''],
-    ['email', 'Email', 'email', '', ''], ['phone', 'Phone', 'tel', '', ''],
-    ['city', 'City', 'text', 'Chennai', ''], ['link', 'LinkedIn', 'url', 'linkedin.com/in/…', ''],
-    ['web', 'GitHub or portfolio', 'url', '', 'full'],
-  ].map(([k, l, t, ph, c]) => fld('p.' + k, l, t, ph, c)).join('');
-  $('#fEdu').innerHTML = S.edu.map((e, i) => `<div class="ent"><div class="g2">${fld(`edu.${i}.deg`, 'Degree or class', 'text', 'B.Tech, AI and Data Science', 'full')}${fld(`edu.${i}.col`, 'College or school', 'text', '', 'full')}${fld(`edu.${i}.yr`, 'Years', 'text', '2022 – 2026')}${fld(`edu.${i}.score`, 'CGPA or %', 'text', 'CGPA 8.4')}</div>${rmB('edu.' + i)}</div>`).join('');
-  $('#fProj').innerHTML = S.proj.map((e, i) => `<div class="ent"><div class="g2">${fld(`proj.${i}.t`, 'Project title')}${fld(`proj.${i}.tech`, 'Tools used', 'text', 'Python, SQL')}${fld(`proj.${i}.l`, 'Link (GitHub or live demo)', 'url', 'github.com/you/project', 'full')}${ta(`proj.${i}.b`, 'What you did and the result, one point per line', 'Built … that … by …', 3)}</div>${rmB('proj.' + i)}</div>`).join('');
-  $('#fExp').innerHTML = S.exp.map((e, i) => `<div class="ent"><div class="g2">${fld(`exp.${i}.t`, 'Role', 'text', 'Data Analytics Intern')}${fld(`exp.${i}.org`, 'Company')}${fld(`exp.${i}.dur`, 'Dates', 'text', 'Jun – Jul 2025', 'full')}${ta(`exp.${i}.b`, 'What you did and the result, one point per line', '', 3)}</div>${rmB('exp.' + i)}</div>`).join('');
+    ['name', 'Full name', 'text', '', '', 'name'], ['role', 'Job you want', 'text', 'Data Analyst', '', 'organization-title'],
+    ['phone', 'Phone', 'tel', '', '', 'tel'], ['email', 'Email', 'email', '', '', 'email'],
+    ['city', 'City', 'text', 'Chennai', '', 'address-level2'], ['link', 'LinkedIn (optional)', 'url', 'linkedin.com/in/…', '', 'off'],
+  ].map(([k, ...rest]) => fld('p.' + k, ...rest)).join('');
+  $('#fWeb').innerHTML = fld('p.web', 'GitHub or portfolio link', 'url', 'github.com/you');
+  $('#fEdu').innerHTML = entries('edu', (i) => fld(`edu.${i}.deg`, 'Degree or class', 'text', 'B.Tech, AI and Data Science', 'full') + fld(`edu.${i}.col`, 'College or school', 'text', '', 'full') + fld(`edu.${i}.yr`, 'Years', 'text', '2022 – 2026', 'half') + fld(`edu.${i}.score`, 'CGPA or %', 'text', 'CGPA 8.4', 'half'), open.edu);
+  $('#fProj').innerHTML = entries('proj', (i) => fld(`proj.${i}.t`, 'Project name', 'text', 'Sales dashboard') + fld(`proj.${i}.tech`, 'Tools used', 'text', 'Python, SQL') + ta(`proj.${i}.b`, 'What you did and what came of it, one point per line', 'Built a dashboard from 12,000 rows of sales data', 3) + fld(`proj.${i}.l`, 'Link (optional)', 'url', 'github.com/you/project', 'full'), open.proj);
+  // Internships stay out of the way until someone asks for one.
+  const showExp = open.exp != null || S.exp.some((e) => !blank(e));
+  $('#fExp').innerHTML = showExp ? entries('exp', (i) => fld(`exp.${i}.t`, 'Role', 'text', 'Data Analytics Intern') + fld(`exp.${i}.org`, 'Company') + fld(`exp.${i}.dur`, 'Dates', 'text', 'Jun – Jul 2025', 'full') + ta(`exp.${i}.b`, 'What you did and what came of it, one point per line', '', 3), open.exp) : '';
+  $('#expHint').hidden = showExp;
   for (const k of ['sum', 'skills', 'cert', 'ach', 'lang', 'course', 'int']) $('#' + fid(k)).value = S[k] || '';
+  // Optional parts that already have something in them start open.
+  for (const k of ['cert', 'ach', 'lang', 'course', 'int']) $('#' + fid(k)).closest('details').open = !!S[k];
+  $('#moreYou').open = !!(S.p.web || S.photo);
+  document.querySelectorAll('[data-deg]').forEach((b) => { b.hidden = S.edu.some((e) => e.deg.toLowerCase().startsWith(b.dataset.deg.toLowerCase()) && !/^\w/.test(e.deg.slice(b.dataset.deg.length))); });
+  drawSug();
+}
+function drawSug() {
+  const list = suggest(S);
+  $('#sugBox').hidden = !list.length;
+  $('#sug').innerHTML = list.map((x) => `<button type="button" data-skill="${esc(x)}">${esc(x)}</button>`).join('');
 }
 
 /* ---------- preview ---------- */
@@ -91,10 +120,11 @@ function premiumPreview(m) {
       .catch((e) => { console.error(e); if (run === pvRun) $('#paper').innerHTML = '<p class="empty" style="padding:20px">The preview could not be drawn. Your PDF download still works.</p>'; });
   }, $('#paper').querySelector('canvas') ? 250 : 0);
 }
+const onDownload = () => $('#wiz').dataset.step === 'download';
 function premiumThumbs(m) {
   clearTimeout(thTimer);
   thTimer = setTimeout(async () => {
-    if (document.querySelector('.wstep[data-step="template"]')?.hidden) return;
+    if (!onDownload() || $('.tgrid').dataset.kind !== 'premium') return;
     const { makePdf } = await pdfMod();
     for (const t of TEMPLATES.filter((x) => isPremium(x.id))) {
       const mini = document.querySelector(`[data-tpl="${t.id}"] .mini .paper`);
@@ -115,7 +145,12 @@ function preview(m) {
     paper.className = 'paper t-' + S.tpl;
     paper.innerHTML = resumeHtml(m, S.tpl);
   }
-  // Thumbnails show the person's own resume in every template.
+  thumbs(m);
+}
+
+/** Template thumbnails show the person's own resume. Only drawn while they're on screen. */
+function thumbs(m) {
+  if (!onDownload()) return;
   for (const t of TEMPLATES) {
     const mini = document.querySelector(`[data-tpl="${t.id}"] .mini .paper`);
     if (mini && !isPremium(t.id)) mini.innerHTML = resumeHtml(m, t.id);
@@ -126,7 +161,6 @@ function preview(m) {
 function drawHealth(m) {
   const { score, items, tips } = health(S, m);
   $('#hScore').textContent = score;
-  $('#hBar').style.width = score + '%';
   $('#hList').innerHTML = items.map((x) => dotLi(x.ok, x.text)).join('');
   $('#hTipsBox').hidden = !tips.length;
   $('#hTips').innerHTML = tips.map(tipLi).join('');
@@ -135,7 +169,12 @@ function drawHealth(m) {
 function draw() {
   const m = model(S);
   preview(m); drawHealth(m);
-  $('#sampleNote').hidden = !S.sample;
+  $('#sampleBar').hidden = !S.sample || $('#wiz').dataset.step === 'start';
+  const mine = !S.sample && m.secs.length + m.contact.length + m.name.length > 0;
+  $('#wContinue').hidden = !mine; $('#clearAll').hidden = !mine; $('#wNew').hidden = mine; $('#loadSample').hidden = mine;
+  const gaps = [['name', 'your name'], ['phone', 'a phone number'], ['email', 'an email']].filter(([k]) => !S.p[k].trim()).map(([, l]) => l);
+  $('#missing').hidden = !gaps.length;
+  $('#missing').innerHTML = gaps.length ? `Still missing: ${gaps.join(', ')}. <button class="btn ghost" type="button" data-step="basics">Add now</button>` : '';
   const pro = isPaid(S.tpl) && !unlocked('pro');
   $('#proNote').hidden = !pro;
   document.querySelectorAll('[data-tpl]').forEach((b) => { b.setAttribute('aria-checked', String(b.dataset.tpl === S.tpl)); b.tabIndex = b.dataset.tpl === S.tpl ? 0 : -1; });
@@ -144,12 +183,11 @@ function draw() {
   $('#phRm').hidden = !S.photo;
   $('#phMsg').textContent = S.photo ? `Photo added. It shows in ${TEMPLATES.filter((t) => t.photo).map((t) => t.name).join(', ')}.` : '';
   $('#dlPdf').textContent = pro ? `Download ${tp.name}` : 'Download PDF';
-  $('#dlWhat').textContent = `${tp.name} template, as a one-page PDF`;
 }
 
 const undo = () => { if (undoS) { S = undoS; undoS = null; groups(); draw(); save(); } };
 const msg = (id, text, withUndo) => show(id, text, withUndo ? undo : null);
-function replace(next, text) { undoS = clone(S); S = next; groups(); draw(); save(); msg('#fmsg', text, true); }
+function replace(next, text, withUndo = true) { undoS = clone(S); S = next; groups(); draw(); save(); msg('#fmsg', text, withUndo); }
 
 /* ---------- events ---------- */
 document.addEventListener('input', (e) => {
@@ -158,6 +196,9 @@ document.addEventListener('input', (e) => {
   set(k, e.target.value);
   S.sample = false;
   save(); draw();
+  if (k === 'skills' || k === 'p.role') drawSug();
+  const ent = e.target.closest('[data-ent]');
+  if (ent) { const [g, i] = ent.dataset.ent.split('.'); ent.querySelector('.et').innerHTML = titleHtml(g, S[g][i]); }
 });
 
 document.addEventListener('click', (e) => {
@@ -165,11 +206,23 @@ document.addEventListener('click', (e) => {
   if (!t) return;
   if (t.dataset.add) {
     const k = t.dataset.add;
-    S[k].push(clone(BLANK[k][0]));
-    groups(); draw(); save();
-    document.querySelector(`[data-k^="${k}.${S[k].length - 1}."]`)?.focus();
+    // An entry that's still empty is used before a new one is made.
+    if (!S[k].length || !blank(S[k].at(-1))) S[k].push(clone(BLANK[k][0]));
+    const i = S[k].length - 1;
+    if (t.dataset.deg) S[k][i].deg = t.dataset.deg;
+    S.sample = false;
+    groups({ [k]: i }); draw(); save();
+    document.querySelector(`[data-k="${k}.${i}.${t.dataset.deg ? 'col' : Object.keys(BLANK[k][0])[0]}"]`)?.focus();
     return;
   }
+  if (t.dataset.skill) {
+    S.skills = addSkill(S.skills, t.dataset.skill); S.sample = false;
+    $('#f-skills').value = S.skills; save(); draw(); drawSug();
+    $('#sug button')?.focus({ preventScroll: true });
+    return;
+  }
+  if (t.dataset.kind) { showKind(t.dataset.kind); return; }
+  if ('new' in t.dataset) { startNew(); return; }
   if (t.dataset.rm) {
     const [k, i] = t.dataset.rm.split('.');
     undoS = clone(S);
@@ -181,15 +234,36 @@ document.addEventListener('click', (e) => {
   if (t.dataset.tpl) { S.tpl = t.dataset.tpl; save(); draw(); }
 });
 
+/** A new resume starts empty, so nobody has to delete the sample first. */
+function startNew() {
+  const n = clone(BLANK);
+  n.jd = S.jd; n.tpl = S.tpl;
+  replace(n, '', false);
+  go('basics');
+  $('#f-p-name').focus({ preventScroll: true });
+}
+postBox($('#raw'), { kind: 'resume' });
+$('#wContinue').onclick = () => go('basics');
+$('#wPaste').onclick = () => {
+  const open = $('#gPaste').hidden;
+  $('#gPaste').hidden = !open;
+  $('#wPaste').setAttribute('aria-expanded', String(open));
+  if (open) $('#gPaste').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+};
 $('#doParse').onclick = () => {
   const v = $('#raw').value.trim();
-  if (!v) { msg('#fmsg', 'Paste your details in the box first.'); return; }
+  if (!v) { $('#raw').focus(); return; }
   const n = parse(v, S.jd); n.photo = S.photo; n.tpl = S.tpl;
-  replace(n, 'Filled from your text. Check each part below.');
+  replace(n, 'Filled from your text. Press Next to check each part.');
+  go('basics', { keepMsg: true });
 };
 $('#genSum').onclick = () => { undoS = clone(S); S.sum = genSum(S); S.sample = false; $('#f-sum').value = S.sum; save(); draw(); msg('#fmsg', 'Summary written. Edit it so it sounds like you.', true); };
-$('#loadSample').onclick = () => { const n = clone(SAMPLE); n.jd = S.jd; replace(n, 'Sample loaded.'); };
-$('#clearAll').onclick = () => { const n = clone(BLANK); n.jd = S.jd; replace(n, 'Cleared.'); };
+$('#loadSample').onclick = () => { const n = clone(SAMPLE); n.jd = S.jd; replace(n, '', false); go('download'); };
+$('#clearAll').onclick = () => {
+  const n = clone(BLANK); n.jd = S.jd;
+  replace(n, 'Cleared.');
+  go('basics', { keepMsg: true });
+};
 $('#copyTxt').onclick = async () => {
   try { await navigator.clipboard.writeText(plain(model(S))); msg('#pmsg', 'Resume text copied. Paste it into job portal forms.'); }
   catch { msg('#pmsg', 'Copying is blocked here. Select the text in the preview instead.'); }
@@ -284,25 +358,40 @@ async function download(template) {
 }
 
 /* ---------- start ---------- */
-startWizard();
 // The job match page can add skills or set the target role in another tab.
 onOtherTabSave(STORAGE_KEY, () => { S = load(); groups(); draw(); });
 groups();
-draw();
+/** Show the free or the premium templates. */
+function showKind(kind) {
+  $('.tgrid').dataset.kind = kind;
+  document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.kind === kind)));
+  fitMini();
+  premiumThumbs(model(S));
+  const b = $('.tgrid [aria-checked="true"]');
+  $('.tgrid').scrollLeft = b?.offsetWidth ? b.offsetLeft - $('.tgrid').offsetLeft - 8 : 0;
+}
+for (const t of TEMPLATES) $(`[data-tpl="${t.id}"]`).classList.add(isPremium(t.id) ? 'k-premium' : 'k-free');
+
+/* Scale the paper and the thumbnails to their boxes. */
+const fitMini = () => document.querySelectorAll('.mini').forEach((x) => { if (x.clientWidth) x.style.setProperty('--k', x.clientWidth / 520); });
+new ResizeObserver(fitMini).observe($('.tgrid'));
+const wrap = $('.paperwrap');
+new ResizeObserver(() => { if (wrap.clientWidth) wrap.style.setProperty('--z', (wrap.clientWidth / 640).toFixed(4)); }).observe(wrap);
+
+addEventListener('wizardstep', (e) => {
+  draw();
+  if (e.detail === 'download') showKind(isPremium(S.tpl) ? 'premium' : 'free');
+});
+// A premium preview is drawn to the paper's width, so draw it again once the sheet is open.
+addEventListener('previewopen', () => preview(model(S)));
+startWizard({ fresh: S.sample });
 
 /* Template picker: arrow keys move between templates, like a radio group. */
 $('.tgrid').addEventListener('keydown', (e) => {
   const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
   if (!d) return;
   e.preventDefault();
-  const bs = [...document.querySelectorAll('.tgrid [data-tpl]')];
+  const bs = [...document.querySelectorAll('.tgrid [data-tpl]')].filter((b) => b.offsetWidth);
   const next = bs[(bs.indexOf(document.activeElement) + d + bs.length) % bs.length];
   next.focus(); next.click();
 });
-// Premium thumbnails are drawn when the template step comes into view.
-addEventListener('hashchange', () => premiumThumbs(model(S)));
-/* Scale the thumbnails to their box. */
-const fitMini = () => document.querySelectorAll('.mini').forEach((x) => x.style.setProperty('--k', x.clientWidth / 520));
-new ResizeObserver(fitMini).observe($('.tgrid'));
-// On narrow screens the picker scrolls sideways: show the saved choice.
-{ const g = $('.tgrid'), b = g.querySelector('[aria-checked="true"]'); if (b) g.scrollLeft = b.offsetLeft - g.offsetLeft - 8; }
