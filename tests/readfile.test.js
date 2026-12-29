@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { deflateRawSync } from 'node:zlib';
-import { kindOf, wordText, readDocx, fixBullets, tidy, readFile } from '../src/readfile.js';
+import { kindOf, wordText, readDocx, fixBullets, fixSkills, tidy, readFile } from '../src/readfile.js';
 
 /** A one-file zip, enough to stand in for a .docx. */
 function zip(name, text) {
@@ -33,6 +33,9 @@ describe('reading job posts from files', () => {
   it('repairs bullets misread from a photo and keeps real words', () => {
     expect(fixBullets('• SQL\n© Python\ne Excel\neasy work')).toBe('- SQL\n- Python\n- Excel\neasy work');
     expect(tidy('a  b \r\n\n\n\nc')).toBe('a b\n\nc');
+  });
+  it('repairs skill names misread from a photo', () => {
+    expect(fixSkills('Power Bl, SQl, MySQ1, Al/ML and Ul/UX. Blue')).toBe('Power BI, SQL, MySQL, AI/ML and UI/UX. Blue');
   });
   it('explains files it can\'t use', async () => {
     await expect(readFile(new File([bytes('\xD0\xCF\x11\xE0....')], 'a.doc'))).rejects.toThrow('.docx');
