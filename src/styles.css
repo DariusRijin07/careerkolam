@@ -4,6 +4,7 @@
   color-scheme:light dark;
   /* shared type and motion for buttons, links, fields and badges */
   --ui:"Inter Variable",Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  --btn-font:"Sora Variable",var(--ui);--btn-size:18px;--btn-sm:15.5px; /* action buttons only */
   --ui-btn:14px;--ui-sm:13px;--ui-nav:13.5px;--ui-tag:12px;--ui-field:16px;
   --ui-strong:600;--ui-mid:500;--ui-ls:-.01em;
   --tap:40px;--r-pill:99px;--r-field:14px;
@@ -26,6 +27,7 @@ a{color:var(--ac)}
 button,input,textarea,select{font-family:var(--ui);letter-spacing:var(--ui-ls)}
 button{font-size:var(--ui-btn);font-weight:var(--ui-strong);line-height:1.2}
 @media(pointer:coarse){:root{--tap:44px}}
+@media(max-width:430px){:root{--btn-size:17px;--btn-sm:15px}}
 .skip{position:absolute;left:-9999px;top:8px;z-index:60;background:var(--tx);color:var(--on);padding:8px 14px;border-radius:var(--r-pill);font-size:var(--ui-btn);font-weight:var(--ui-strong)}
 .skip:focus{left:12px}
 
@@ -36,8 +38,8 @@ nav .in{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:22px;
 nav a.l{position:relative;display:inline-flex;align-items:center;min-height:var(--tap);color:var(--mu);text-decoration:none;font-size:var(--ui-nav);font-weight:var(--ui-mid);letter-spacing:var(--ui-ls);white-space:nowrap;transition:color .2s}
 nav a.l:hover,nav a.l[aria-current=page]{color:var(--tx)}
 nav a.l[aria-current=page]:after{content:"";position:absolute;left:0;right:0;bottom:6px;height:2px;border-radius:2px;background:var(--grad)}
-nav .cta{display:inline-flex;align-items:center;min-height:34px;position:relative;background:var(--tx);color:var(--on);border-radius:var(--r-pill);padding:0 15px;font-size:var(--ui-sm);font-weight:var(--ui-strong);letter-spacing:var(--ui-ls);text-decoration:none;transition:opacity .2s,transform .2s var(--ease)}
-nav .cta:before{content:"";position:absolute;inset:-5px 0}
+nav .cta{display:inline-flex;align-items:center;min-height:38px;position:relative;background:var(--tx);color:var(--on);border-radius:var(--r-pill);padding:0 18px;font:650 14.5px/1.2 var(--btn-font);letter-spacing:-.02em;text-decoration:none;transition:opacity .2s,transform .2s var(--ease)}
+nav .cta:before{content:"";position:absolute;inset:-3px 0}
 nav .cta:hover{opacity:.86}nav .cta:active{transform:scale(.98)}
 /* Small screens: the page links move to a second row under the logo. */
 @media(max-width:640px){nav .in{flex-wrap:wrap;height:auto;padding:8px 16px 2px;gap:0 16px}nav .in::after{content:"";order:2;flex-basis:100%}nav a.l{order:3;font-size:13px}}
@@ -58,11 +60,11 @@ h1{font-weight:720;font-size:clamp(40px,6.4vw,72px);line-height:1.03;letter-spac
 
 /* buttons */
 .btns{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-.btn{min-height:46px;border:0;border-radius:var(--r-pill);background:var(--tx);color:var(--on);font:var(--ui-strong) var(--ui-btn)/1.2 var(--ui);letter-spacing:var(--ui-ls);cursor:pointer;padding:0 22px;transition:transform .2s var(--ease),opacity .2s,background-color .2s,border-color .2s,box-shadow .3s;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn{min-height:58px;border:0;border-radius:var(--r-pill);background:var(--tx);color:var(--on);font:650 var(--btn-size)/1.25 var(--btn-font);letter-spacing:-.02em;cursor:pointer;padding:0 30px;transition:transform .2s var(--ease),opacity .2s,background-color .2s,border-color .2s,box-shadow .3s;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .btn.acc{background:var(--grad);color:var(--onacc)}
 .btn.line{background:transparent;color:var(--tx);border:1px solid var(--fbd)}
-.btn.sm{min-height:var(--tap);font-size:var(--ui-sm);padding:0 16px}
-.btn.ghost{background:transparent;color:var(--ac);padding:0 10px;min-height:var(--tap);font-size:var(--ui-sm)}
+.btn.sm{min-height:48px;font-size:var(--btn-sm);padding:0 22px}
+.btn.ghost{background:transparent;color:var(--ac);padding:0 12px;min-height:48px;font-size:var(--btn-sm)}
 .btn:disabled{opacity:.4;cursor:default}
 @media(hover:hover){
   .btn:not(:disabled):hover{transform:translateY(-1px)}
@@ -451,13 +453,13 @@ html.motion .statement .w.on{color:var(--tx)}
 
 /* interview practice */
 .seg{display:inline-flex;gap:4px;padding:4px;border-radius:var(--r-pill);background:var(--tint);margin:0 0 18px}
-.seg button{border:0;background:transparent;color:var(--mu);padding:0 18px;border-radius:var(--r-pill);cursor:pointer;min-height:var(--tap);transition:background .25s,color .25s,box-shadow .25s}
+.seg button{border:0;background:transparent;color:var(--mu);padding:0 18px;border-radius:var(--r-pill);cursor:pointer;min-height:var(--tap);font-size:15px;transition:background .25s,color .25s,box-shadow .25s}
 .seg button:hover{color:var(--tx)}
 .seg button[aria-selected=true]{background:light-dark(#fff,#2e2e34);color:var(--tx);box-shadow:0 4px 14px -6px rgba(0,0,0,.25)}
 .seg button:focus-visible,.chips button:focus-visible,.opt:focus-visible{outline:2px solid var(--tx);outline-offset:2px}
 .prep{max-width:820px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chips button{border:1px solid var(--bd);background:var(--s1);color:var(--tx);border-radius:var(--r-pill);padding:8px 15px;min-height:var(--tap);font-size:var(--ui-sm);font-weight:var(--ui-mid);cursor:pointer;transition:border-color .2s,background .2s}
+.chips button{border:1px solid var(--bd);background:var(--s1);color:var(--tx);border-radius:var(--r-pill);padding:8px 15px;min-height:44px;font-size:14.5px;font-weight:var(--ui-mid);cursor:pointer;transition:border-color .2s,background .2s}
 .chips button:hover{border-color:color-mix(in srgb,var(--ac) 55%,var(--bd))}
 .chips button[aria-checked=true]{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 12%,var(--s1))}
 .qtop{display:flex;justify-content:space-between;gap:10px;color:var(--mu);font-size:14px;margin:18px 0 6px}
